@@ -56,14 +56,14 @@ onMounted(loadGuide)
 </script>
 
 <template>
-  <section v-if="loading" class="max-w-5xl mx-auto px-6 py-12 text-sm text-theme-muted">
+  <section v-if="loading" class="max-w-5xl mx-auto px-6 py-12 text-sm text-muted">
     正在加载 GUIDE...
   </section>
 
   <section v-else-if="!ready" class="max-w-5xl mx-auto px-6 py-12">
     <div class="rounded-3xl border border-rose-500/20 bg-rose-500/5 p-6 md:p-8">
-      <h1 class="font-heading text-2xl text-gray-900 dark:text-white mb-3">GUIDE 加载失败</h1>
-      <p class="text-sm text-theme-muted mb-6">{{ errorMessage }}</p>
+      <h1 class="font-heading text-2xl text-gray-900 mb-3">GUIDE 加载失败</h1>
+      <p class="text-sm text-muted mb-6">{{ errorMessage }}</p>
       <button
         type="button"
         class="surface-button-primary px-5 py-3 text-sm font-medium"

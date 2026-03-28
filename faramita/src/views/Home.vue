@@ -9,12 +9,10 @@ import { NAV_LINKS } from '@/config/navConfig'
 import NavCard from '@/components/NavCard.vue'
 import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision'
 import { RotateCw, Sparkles, LayoutGrid } from 'lucide-vue-next'
-import { useTheme } from '@/composables/useTheme'
 
 import Header from '@/components/Header.vue'
 
 const router = useRouter()
-const { isDark, toggleTheme } = useTheme()
 
 // --- 模式切换 ---
 const isTarotMode = ref(false)
@@ -38,7 +36,6 @@ const cameraRotation = ref(0)
 const hasCameraPermission = ref(false)
 const isModelLoading = ref(false) // 新增：模型加载状态
 const imageErrors = ref<Record<number, boolean>>({})
-const isHeaderDropping = ref(false)
 
 let handLandmarker: HandLandmarker | undefined
 let cameraStream: MediaStream | undefined
@@ -55,11 +52,6 @@ function handleImageError(id: number) {
 watch(isTarotMode, async (newVal) => {
   if (newVal) {
     // 进入塔罗模式
-    
-    // 强制切换到亮主题
-    if (isDark.value) {
-        toggleTheme() 
-    }
     
     // 初始化粒子背景
     await initParticleBackground() // 确保 canvas 存在后初始化
@@ -360,9 +352,6 @@ function handleSelect(link: any) {
   audio.play().catch(e => console.warn('Audio play failed:', e))
   
   setTimeout(() => {
-    // 重置 Header 状态
-    isHeaderDropping.value = false
-    
     if (link.url.startsWith('/')) {
       router.push(link.url)
     } else {
@@ -453,7 +442,7 @@ async function initParticleBackground() {
     
     // 绘制连线
     if (isTarotMode.value) {
-        ctx.strokeStyle = isDark.value ? 'rgba(147, 51, 234, 0.15)' : 'rgba(147, 51, 234, 0.1)'
+        ctx.strokeStyle = 'rgba(147, 51, 234, 0.1)'
         ctx.lineWidth = 0.5
         
         for (let i = 0; i < particles.length; i++) {
@@ -483,25 +472,10 @@ async function initParticleBackground() {
       if (p.opacity > 1 || p.opacity < 0.1) p.fadeSpeed *= -1
       
       ctx.beginPath()
-      if (isDark.value) {
-         // 暗色模式：紫色为主，少量金色点缀
-         const isGold = Math.random() > 0.8 // 降低金色比例
-         const color = isGold ? '255, 215, 0' : '168, 85, 247' // Purple-500
-         ctx.fillStyle = `rgba(${color}, ${p.opacity})`
-         ctx.arc(p.x, p.y, p.r * (isGold ? 1.5 : 1), 0, Math.PI * 2)
-         
-         if (p.opacity > 0.8) {
-             ctx.shadowBlur = p.r * 4
-             ctx.shadowColor = `rgba(${color}, 0.8)`
-         } else {
-             ctx.shadowBlur = 0
-         }
-      } else {
-         // 亮色模式
-         ctx.fillStyle = p.color.replace('1)', `${p.opacity})`)
-         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2)
-         ctx.shadowBlur = 0
-      }
+      // 亮色模式
+      ctx.fillStyle = p.color.replace('1)', `${p.opacity})`)
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2)
+      ctx.shadowBlur = 0
       
       ctx.fill()
     })
@@ -519,7 +493,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <Header :is-tarot-mode="isTarotMode" :animate-drop="isHeaderDropping" />
+  <Header />
   
   <div class="min-h-screen relative">
     
@@ -529,14 +503,14 @@ onUnmounted(() => {
         @click="isTarotMode = !isTarotMode"
         class="
           p-4 rounded-full shadow-2xl backdrop-blur-md transition-all duration-500
-          border border-gray-200 dark:border-white/20
+          border border-gray-200
           group
         "
-        :class="isTarotMode ? 'bg-white/80 dark:bg-purple-900/80 hover:bg-gray-50 dark:hover:bg-purple-800' : 'bg-white/80 dark:bg-gray-800/80 hover:bg-gray-100 dark:hover:bg-gray-700'"
+        :class="isTarotMode ? 'bg-white/80 hover:bg-gray-50' : 'bg-white/80 hover:bg-gray-100'"
         :title="isTarotMode ? '返回普通视图' : '进入塔罗模式 (Beta)'"
       >
-        <LayoutGrid v-if="isTarotMode" class="w-6 h-6 text-gray-700 dark:text-white" />
-        <Sparkles v-else class="w-6 h-6 text-purple-600 dark:text-purple-400 group-hover:rotate-12 transition-transform" />
+        <LayoutGrid v-if="isTarotMode" class="w-6 h-6 text-gray-700" />
+        <Sparkles v-else class="w-6 h-6 text-purple-600 group-hover:rotate-12 transition-transform" />
       </button>
     </div>
 
@@ -561,7 +535,7 @@ onUnmounted(() => {
         </div>
 
         <div v-if="NAV_LINKS.length === 0" class="text-center py-20">
-          <p class="text-gray-400 dark:text-gray-600 font-serif text-lg">暂无导航项</p>
+          <p class="text-gray-400 font-serif text-lg">暂无导航项</p>
         </div>
       </div>
     </Transition>
@@ -735,7 +709,7 @@ onUnmounted(() => {
               
               <div v-if="selectedId === link.id" class="absolute inset-0 z-50 flex flex-wrap pointer-events-none">
                   <div v-for="n in 16" :key="n" 
-                       class="w-1/4 h-1/4 bg-gray-100 dark:bg-gray-800 animate-piece border border-gray-200 dark:border-white/10" 
+                       class="w-1/4 h-1/4 bg-gray-100 animate-piece border border-gray-200" 
                        :style="{ 
                          animationDelay: `${Math.random() * 0.2}s`,
                          animationDuration: `${0.8 + Math.random() * 0.4}s`,
@@ -751,10 +725,10 @@ onUnmounted(() => {
         
         <!-- 底部标题 -->
         <div class="absolute bottom-12 left-0 right-0 text-center z-10 pointer-events-none">
-           <h1 class="text-3xl md:text-4xl font-serif bg-clip-text text-transparent bg-gradient-to-r from-gray-600 via-gray-900 to-gray-600 dark:from-gray-400 dark:via-white dark:to-gray-400 opacity-90 tracking-widest drop-shadow-2xl">
+           <h1 class="text-3xl md:text-4xl font-serif bg-clip-text text-transparent bg-gradient-to-r from-gray-600 via-gray-900 to-gray-600 opacity-90 tracking-widest drop-shadow-2xl">
              FARAMITA
            </h1>
-           <p class="text-xs text-gray-500 dark:text-gray-500 mt-2 tracking-[0.3em]">彼岸 · 导航</p>
+           <p class="text-xs text-gray-500 mt-2 tracking-[0.3em]">彼岸 · 导航</p>
         </div>
       </div>
     </Transition>

@@ -45,11 +45,9 @@ const handleImageError = () => {
       flex flex-col md:flex-row items-center md:items-start
       p-8 md:p-10
       rounded-2xl
-      bg-white/90 dark:bg-[#0f141b]/72
-      border border-transparent hover:border-gray-100 
-      dark:hover:border-white/20
-      hover:shadow-soft
-      dark:hover:shadow-[0_0_0_1px_rgba(255,255,255,0.05)]
+      bg-white/90
+      border border-transparent hover:border-gray-100
+      hover:shadow-soft(255,255,255,0.05)]
       transition-all duration-500 ease-out
       cursor-pointer
       overflow-hidden
@@ -74,7 +72,7 @@ const handleImageError = () => {
         class="
           aspect-[4/3] w-full
           rounded-xl
-          bg-gray-100 dark:bg-[#121820] 
+          bg-gray-100 
           flex items-center justify-center 
           overflow-hidden
           transition-transform duration-500 ease-out
@@ -90,7 +88,7 @@ const handleImageError = () => {
           @load="handleImageLoad"
           @error="handleImageError"
         />
-        <span v-else class="text-4xl text-gray-300 dark:text-gray-400 font-serif">
+        <span v-else class="text-4xl text-gray-300 font-serif">
           {{ navLink.title[0] }}
         </span>
       </div>
@@ -98,15 +96,15 @@ const handleImageError = () => {
 
     <!-- 文本内容 -->
     <div class="flex-1 text-center md:text-left z-10 min-w-0 transition-all duration-700">
-      <h3 class="text-xl md:text-2xl font-serif text-gray-900 dark:text-gray-100 mb-2 smooth-transition group-hover:text-black dark:group-hover:text-white">
+      <h3 class="text-xl md:text-2xl font-serif text-gray-900 mb-2 smooth-transition group-hover:text-black">
         {{ navLink.title }}
       </h3>
       
-      <p class="text-xs font-sans font-medium tracking-widest uppercase text-gray-400 dark:text-gray-300 mb-4 smooth-transition">
+      <p class="text-xs font-sans font-medium tracking-widest uppercase text-gray-400 mb-4 smooth-transition">
         {{ navLink.subtitle }}
       </p>
       
-      <p class="text-sm font-sans text-gray-500 dark:text-gray-300 leading-relaxed max-w-md mx-auto md:mx-0 smooth-transition group-hover:text-gray-700 dark:group-hover:text-white">
+      <p class="text-sm font-sans text-gray-500 leading-relaxed max-w-md mx-auto md:mx-0 smooth-transition group-hover:text-gray-700">
         {{ navLink.description }}
       </p>
     </div>
@@ -128,7 +126,7 @@ const handleImageError = () => {
         opacity-0 -translate-x-4
         group-hover:opacity-100 group-hover:translate-x-0
         transition-all duration-500 ease-out
-        text-gray-300 dark:text-gray-400
+        text-gray-300
         hidden md:block
       "
     >

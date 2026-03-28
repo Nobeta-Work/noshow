@@ -19,3 +19,5 @@ export const BASE_NAV_LINKS: NavLink[] = [
     description: '一个实质云笔记的BBS论坛',
   },
 ]
+
+export const NAV_LINKS = BASE_NAV_LINKS

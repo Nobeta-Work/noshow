@@ -9,7 +9,6 @@
 
 @import "tailwindcss";
 
-@custom-variant dark (&& :where(.dark, .dark *));
 
 @theme {
   /* 字体系统 */
@@ -23,8 +22,7 @@
 
 @layer base {
   :root {
-    /* --- 亮色主题 (Light Mode) --- */
-    /* 背景色：米白/纸张质感，而非纯白 */
+    /* 基础配色：固定单套视觉变量 */
     --bg-primary: #FAFAFA;
     --bg-secondary: #FFFFFF;
     
@@ -46,25 +44,7 @@
     --transition-ease: cubic-bezier(0.4, 0, 0.2, 1);
   }
 
-  .dark {
-    /* --- 暗色主题 (Dark Mode) --- */
-    /* 背景色：极简纯黑，提升对比度 */
-    --bg-primary: #050505;
-    --bg-secondary: #0A0A0A;
-    
-    /* 文字颜色：更亮一点的白，增加可读性 */
-    --text-primary: #F5F5F5;
-    --text-secondary: #A3A3A3;
-    --text-tertiary: #525252;
-    
-    /* 边框与装饰 */
-    --border-subtle: rgba(255, 255, 255, 0.08);
-    --border-hover: rgba(255, 255, 255, 0.2);
-    --shadow-soft: 0 8px 40px -4px rgba(0, 0, 0, 0.8);
-    
-    /* 交互色 */
-    --accent-color: #FFFFFF;
-  }
+
 
   /* 全局重置与基础样式 */
   html {
@@ -105,45 +85,42 @@
     border: 1px solid var(--border-subtle);
   }
   
-  .dark .glass-panel {
-    background: rgba(15, 15, 15, 0.6);
-    border: 1px solid var(--border-subtle);
-  }
+
 
   .surface-panel {
-    @apply border border-black/5 dark:border-white/10 bg-white/80 dark:bg-[#0c1015]/82 backdrop-blur-xl;
+    @apply border border-black/5 bg-white/80 backdrop-blur-xl;
   }
 
   .surface-panel-strong {
-    @apply border border-black/5 dark:border-white/10 bg-white dark:bg-[#10151b];
+    @apply border border-black/5 bg-white;
   }
 
   .surface-input {
-    @apply rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#121820] px-4 py-3 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 outline-none focus:border-gray-400 dark:focus:border-white/30;
+    @apply rounded-2xl border border-black/10 bg-white px-4 py-3 text-gray-900 placeholder:text-gray-400 outline-none focus:border-gray-400;
   }
 
   .surface-button-primary {
-    @apply inline-flex items-center justify-center rounded-full bg-gray-900 text-white hover:bg-black transition-colors disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#1a212a] dark:text-white dark:hover:bg-[#242d38] dark:border dark:border-white/10;
+    @apply inline-flex items-center justify-center rounded-full bg-gray-900 text-white hover:bg-black transition-colors disabled:cursor-not-allowed disabled:opacity-60;
   }
 
   .surface-button-secondary {
-    @apply inline-flex items-center justify-center rounded-full border border-black/10 dark:border-white/10 bg-white/75 dark:bg-[#121820]/80 px-6 py-3 text-sm text-gray-700 dark:text-gray-200 hover:border-gray-400 hover:bg-gray-100 transition-colors dark:hover:border-white/30 dark:hover:bg-[#1a212a];
+    @apply inline-flex items-center justify-center rounded-full border border-black/10 bg-white/75 px-6 py-3 text-sm text-gray-700 hover:border-gray-400 hover:bg-gray-100 transition-colors;
   }
 
   .surface-button-icon {
-    @apply inline-flex items-center justify-center rounded-full border border-black/5 dark:border-white/10 bg-white/80 dark:bg-[#121820]/80 p-3 text-gray-700 dark:text-gray-200 hover:bg-gray-100 transition-colors dark:hover:bg-[#1a212a];
+    @apply inline-flex items-center justify-center rounded-full border border-black/5 bg-white/80 p-3 text-gray-700 hover:bg-gray-100 transition-colors;
   }
 
-  .text-theme-muted {
-    @apply text-gray-500 dark:text-gray-300;
+  .text-muted {
+    @apply text-gray-500;
   }
 
-  .text-theme-subtle {
-    @apply text-gray-400 dark:text-gray-300;
+  .text-subtle {
+    @apply text-gray-400;
   }
 
   .surface-menu-item {
-    @apply flex items-center gap-3 px-4 py-3 text-gray-700 dark:text-gray-200 hover:bg-gray-50 transition-colors dark:hover:bg-[#1a212a];
+    @apply flex items-center gap-3 px-4 py-3 text-gray-700 hover:bg-gray-50 transition-colors;
   }
 }
 

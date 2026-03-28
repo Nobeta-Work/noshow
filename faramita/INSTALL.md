@@ -22,13 +22,13 @@ npm install
 npm install -D tailwindcss postcss autoprefixer
 
 # 运行时依赖
-npm install @vueuse/core lucide-vue-next
+npm install lucide-vue-next
 ```
 
 或者一次性安装：
 
 ```bash
-npm install -D tailwindcss postcss autoprefixer && npm install @vueuse/core lucide-vue-next
+npm install -D tailwindcss postcss autoprefixer && npm install lucide-vue-next
 ```
 
 ### 3. 初始化 Tailwind CSS（如果需要）
@@ -59,11 +59,10 @@ src/
 │   ├── icons/        # 导航图标（PNG/SVG）
 │   └── styles/       # 全局样式
 ├── components/        # Vue 组件
-│   ├── Header.vue    # 头部（Logo + 主题切换）
+│   ├── Header.vue    # 头部（Logo + 快捷操作）
 │   ├── NavCard.vue   # 导航卡片
 │   └── Footer.vue    # 页脚（ICP 信息）
 ├── composables/      # 组合式函数
-│   └── useTheme.ts   # 主题管理
 ├── config/           # 配置文件
 │   └── navConfig.ts  # 导航链接配置
 ├── layouts/          # 布局组件
@@ -98,20 +97,12 @@ export const NAV_LINKS: NavLink[] = [
 2. 在 `navConfig.ts` 中配置图标路径
 3. 推荐图标尺寸：64x64 像素或更高
 
-## 主题切换
-
-项目支持明暗主题切换：
-- 点击右上角的主题切换按钮
-- 主题选择会自动保存到 `localStorage`
-- 刷新页面后主题设置会保持
-
 ## 技术栈
 
 - **Vue 3** (Composition API)
 - **TypeScript** (严格模式)
 - **Tailwind CSS** (样式框架)
 - **Vite** (构建工具)
-- **VueUse** (工具库，用于主题管理)
 - **Lucide Vue Next** (图标库)
 
 ## 浏览器支持
@@ -127,12 +118,6 @@ export const NAV_LINKS: NavLink[] = [
 - 检查图标路径是否正确
 - 确保图标文件存在于 `src/assets/icons/` 目录
 - 检查浏览器控制台是否有 404 错误
-
-### 主题切换不工作
-
-- 确保已安装 `@vueuse/core`
-- 检查浏览器控制台是否有错误
-- 清除 `localStorage` 后重试
 
 ### 样式不生效
 
