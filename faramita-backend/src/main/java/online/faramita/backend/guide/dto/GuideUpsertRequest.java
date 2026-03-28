@@ -33,19 +33,20 @@ public record GuideUpsertRequest(
     @Size(max = 50000, message = "Markdown 内容长度不能超过50000")
     String markdownContent,
 
-    @Size(max = 500, message = "downloadUrl 长度不能超过500")
-    @URL(message = "downloadUrl 必须是合法 URL")
-    String downloadUrl,
+    @NotBlank(message = "主链接不能为空")
+    @Size(max = 500, message = "主链接长度不能超过500")
+    @URL(message = "主链接必须是合法 URL")
+    String mainLink,
 
-    @Size(max = 100, message = "downloadLabel 长度不能超过100")
-    String downloadLabel,
+    @Size(max = 100, message = "主链接文案长度不能超过100")
+    String mainLinkLabel,
 
-    @Size(max = 500, message = "webVersionUrl 长度不能超过500")
-    @URL(message = "webVersionUrl 必须是合法 URL")
-    String webVersionUrl,
+    @Size(max = 500, message = "副链接长度不能超过500")
+    @URL(message = "副链接必须是合法 URL")
+    String secondaryLink,
 
-    @Size(max = 100, message = "webVersionLabel 长度不能超过100")
-    String webVersionLabel,
+    @Size(max = 100, message = "副链接文案长度不能超过100")
+    String secondaryLinkLabel,
 
     @NotNull(message = "状态不能为空")
     GuideStatus status,

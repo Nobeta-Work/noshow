@@ -1,22 +1,25 @@
-server:
-  port: 8081
-  servlet:
-    session:
-      cookie:
-        http-only: true
-        same-site: lax
-
 spring:
   application:
     name: faramita-backend
+  profiles:
+    active: dev
   datasource:
-    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:faramita}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
-    username: ${DB_USERNAME:root}
-    password: ${DB_PASSWORD:123456}
+    url: ${faramita.datasource.url}
+    username: ${faramita.datasource.username}
+    password: ${faramita.datasource.password}
     driver-class-name: com.mysql.cj.jdbc.Driver
   jackson:
     time-zone: Asia/Shanghai
     date-format: yyyy-MM-dd HH:mm:ss
+
+server:
+  port: ${faramita.server.port}
+  servlet:
+    session:
+      cookie:
+        http-only: ${faramita.session.cookie.http-only}
+        secure: ${faramita.session.cookie.secure}
+        same-site: ${faramita.session.cookie.same-site}
 
 mybatis:
   mapper-locations: classpath*:mapper/**/*.xml
@@ -26,8 +29,13 @@ mybatis:
 
 app:
   cors:
-    allowed-origins: ${APP_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
+    allowed-origins: ${faramita.cors.allowed-origins}
+  init-admin:
+    enabled: ${faramita.init-admin.enabled}
+    username: ${faramita.init-admin.username}
+    password: ${faramita.init-admin.password}
+    display-name: ${faramita.init-admin.display-name}
 
 logging:
   level:
-    online.faramita.backend: info
+    online.faramita.backend: ${faramita.logging.level}

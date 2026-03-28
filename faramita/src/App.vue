@@ -15,7 +15,12 @@ const currentLayout = computed(() => (route.meta.layout === 'admin' ? AdminLayou
 </script>
 
 <template>
-  <div class="faramita-app min-h-screen transition-colors bg-[#F8F9FA] text-[#1D1D1F]">
+  <div class="faramita-app min-h-screen transition-colors bg-[var(--bg-primary)] text-[var(--text-primary)]">
+    <div class="fixed inset-0 pointer-events-none overflow-hidden">
+      <div class="absolute top-[-20%] left-[-10%] w-[50%] h-[50%] rounded-full blur-[120px] opacity-0 transition-opacity duration-1000 dark:opacity-100 bg-indigo-500/10"></div>
+      <div class="absolute bottom-[-20%] right-[-10%] w-[50%] h-[50%] rounded-full blur-[120px] opacity-0 transition-opacity duration-1000 dark:opacity-100 bg-sky-500/10"></div>
+    </div>
+
     <component :is="currentLayout" class="relative z-10">
       <RouterView />
     </component>

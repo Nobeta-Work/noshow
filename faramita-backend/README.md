@@ -2,21 +2,49 @@
 
 Spring Boot + MyBatis backend for Faramita GUIDE management.
 
-## Defaults
+This folder only contains the backend service.
 
-- Port: `8081`
-- Package: `online.faramita.backend`
-- Database: `faramita`
+For full project usage, please read the repository root `README.md`.
 
-## Setup
+## Profiles
 
-1. Execute `sql/01_schema.sql`
-2. Execute `sql/02_seed_admin.sql`
-3. Start the app:
+- Shared config: `src/main/resources/application.yml`
+- Dev template: `src/main/resources/application-dev.example.yml`
+- Prod template: `src/main/resources/application-prod.example.yml`
+
+Actual local files:
+
+- `application-dev.yml`
+- `application-prod.yml`
+
+These real config files are intentionally ignored by Git.
+
+## Run
+
+Development:
 
 ```powershell
-mvn spring-boot:run
+mvn spring-boot:run "-Dspring-boot.run.profiles=dev"
 ```
+
+Production:
+
+```powershell
+java -jar target/faramita-backend-0.2.0.jar --spring.profiles.active=prod
+```
+
+## Database
+
+Execute:
+
+```powershell
+mysql -h localhost -P 3306 -u root -p < .\sql\01_schema.sql
+```
+
+Admin initialization:
+
+- If no admin exists, the application can auto-create the first admin from configuration.
+- Password will be encrypted with BCrypt.
 
 ## Main endpoints
 

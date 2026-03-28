@@ -7,10 +7,10 @@ public record GuidePublicDetailResponse(
     String description,
     String logoUrl,
     String markdownContent,
-    String downloadUrl,
-    String downloadLabel,
-    String webVersionUrl,
-    String webVersionLabel,
+    String mainLink,
+    String mainLinkLabel,
+    String secondaryLink,
+    String secondaryLinkLabel,
     Integer sortOrder
 ) {
 }

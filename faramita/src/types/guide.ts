@@ -6,10 +6,10 @@ export interface GuidePublicListItem {
   subtitle: string | null
   description: string
   logoUrl: string | null
-  downloadUrl: string | null
-  downloadLabel: string | null
-  webVersionUrl: string | null
-  webVersionLabel: string | null
+  mainLink: string
+  mainLinkLabel: string | null
+  secondaryLink: string | null
+  secondaryLinkLabel: string | null
   sortOrder: number
 }
 
@@ -34,10 +34,10 @@ export interface GuideAdminDetail {
   description: string
   logoUrl: string | null
   markdownContent: string
-  downloadUrl: string | null
-  downloadLabel: string | null
-  webVersionUrl: string | null
-  webVersionLabel: string | null
+  mainLink: string
+  mainLinkLabel: string | null
+  secondaryLink: string | null
+  secondaryLinkLabel: string | null
   status: GuideStatus
   sortOrder: number
   createdBy: number
@@ -53,10 +53,10 @@ export interface GuideFormModel {
   description: string
   logoUrl: string
   markdownContent: string
-  downloadUrl: string
-  downloadLabel: string
-  webVersionUrl: string
-  webVersionLabel: string
+  mainLink: string
+  mainLinkLabel: string
+  secondaryLink: string
+  secondaryLinkLabel: string
   status: GuideStatus
   sortOrder: number
 }
@@ -68,10 +68,10 @@ export interface GuideUpsertRequest {
   description: string
   logoUrl: string | null
   markdownContent: string
-  downloadUrl: string | null
-  downloadLabel: string | null
-  webVersionUrl: string | null
-  webVersionLabel: string | null
+  mainLink: string
+  mainLinkLabel: string | null
+  secondaryLink: string | null
+  secondaryLinkLabel: string | null
   status: GuideStatus
   sortOrder: number
 }
@@ -84,10 +84,10 @@ export function createEmptyGuideForm(): GuideFormModel {
     description: '',
     logoUrl: '',
     markdownContent: '',
-    downloadUrl: '',
-    downloadLabel: '',
-    webVersionUrl: '',
-    webVersionLabel: '',
+    mainLink: '',
+    mainLinkLabel: '',
+    secondaryLink: '',
+    secondaryLinkLabel: '',
     status: 'DRAFT',
     sortOrder: 0,
   }
@@ -101,10 +101,10 @@ export function toGuideFormModel(detail: GuideAdminDetail): GuideFormModel {
     description: detail.description,
     logoUrl: detail.logoUrl ?? '',
     markdownContent: detail.markdownContent,
-    downloadUrl: detail.downloadUrl ?? '',
-    downloadLabel: detail.downloadLabel ?? '',
-    webVersionUrl: detail.webVersionUrl ?? '',
-    webVersionLabel: detail.webVersionLabel ?? '',
+    mainLink: detail.mainLink,
+    mainLinkLabel: detail.mainLinkLabel ?? '',
+    secondaryLink: detail.secondaryLink ?? '',
+    secondaryLinkLabel: detail.secondaryLinkLabel ?? '',
     status: detail.status,
     sortOrder: detail.sortOrder ?? 0,
   }
@@ -118,10 +118,10 @@ export function toGuideUpsertRequest(form: GuideFormModel): GuideUpsertRequest {
     description: form.description.trim(),
     logoUrl: normalizeOptional(form.logoUrl),
     markdownContent: form.markdownContent.trim(),
-    downloadUrl: normalizeOptional(form.downloadUrl),
-    downloadLabel: normalizeOptional(form.downloadLabel),
-    webVersionUrl: normalizeOptional(form.webVersionUrl),
-    webVersionLabel: normalizeOptional(form.webVersionLabel),
+    mainLink: form.mainLink.trim(),
+    mainLinkLabel: normalizeOptional(form.mainLinkLabel),
+    secondaryLink: normalizeOptional(form.secondaryLink),
+    secondaryLinkLabel: normalizeOptional(form.secondaryLinkLabel),
     status: form.status,
     sortOrder: Number.isFinite(form.sortOrder) ? form.sortOrder : 0,
   }

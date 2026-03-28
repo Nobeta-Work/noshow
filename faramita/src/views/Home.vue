@@ -5,21 +5,37 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import { NAV_LINKS } from '@/config/navConfig'
+import { BASE_NAV_LINKS, type NavLink } from '@/config/navConfig'
 import NavCard from '@/components/NavCard.vue'
 import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision'
 import { RotateCw, Sparkles, LayoutGrid } from 'lucide-vue-next'
-
-import Header from '@/components/Header.vue'
+import { getPublicGuides } from '@/api/guides'
+import { ApiError } from '@/types/api'
+import type { GuidePublicListItem } from '@/types/guide'
 
 const router = useRouter()
+const guides = ref<GuidePublicListItem[]>([])
+const guidesLoading = ref(false)
+const guidesError = ref('')
 
 // --- 模式切换 ---
 const isTarotMode = ref(false)
 
 // --- Grid View 逻辑 ---
+const navLinks = computed<NavLink[]>(() => [
+  ...BASE_NAV_LINKS,
+  ...guides.value.map((guide, index) => ({
+    id: BASE_NAV_LINKS.length + index + 1,
+    title: guide.title,
+    subtitle: guide.subtitle ?? '',
+    url: `/guide/${guide.slug}`,
+    iconPath: guide.logoUrl ?? '',
+    description: guide.description,
+  })),
+])
+
 const gridColsClass = computed(() => {
-  const count = NAV_LINKS.length
+  const count = navLinks.value.length
   if (count <= 4) return 'grid-cols-1 max-w-md mx-auto'
   else if (count <= 8) return 'grid-cols-1 md:grid-cols-2 lg:grid-cols-4'
   else return 'grid-cols-1 md:grid-cols-2 lg:grid-cols-4'
@@ -28,7 +44,7 @@ const gridColsClass = computed(() => {
 // --- Tarot View 逻辑 ---
 const videoRef = ref<HTMLVideoElement | null>(null)
 const canvasRef = ref<HTMLCanvasElement | null>(null)
-const activeIndex = ref(Math.floor(NAV_LINKS.length / 2))
+const activeIndex = ref(0)
 const isPinching = ref(false)
 const selectedId = ref<number | null>(null)
 const revealedId = ref<number | null>(null) // 新增：已翻开的卡片ID
@@ -46,6 +62,19 @@ let isVisionInitialized = false
 
 function handleImageError(id: number) {
   imageErrors.value[id] = true
+}
+
+async function loadGuides() {
+  guidesLoading.value = true
+  guidesError.value = ''
+
+  try {
+    guides.value = await getPublicGuides()
+  } catch (error) {
+    guidesError.value = error instanceof ApiError ? error.message : 'GUIDE 列表加载失败'
+  } finally {
+    guidesLoading.value = false
+  }
 }
 
 // 切换模式处理
@@ -161,7 +190,7 @@ function moveDrag(x: number) {
   
   const newIndex = startActiveIndex - deltaX * sensitivity
   // 限制范围
-  activeIndex.value = Math.max(-0.5, Math.min(NAV_LINKS.length - 0.5, newIndex))
+  activeIndex.value = Math.max(-0.5, Math.min(navLinks.value.length - 0.5, newIndex))
 }
 
 // 增加手势移动防抖 (MediaPipe)
@@ -190,7 +219,7 @@ function handleKeydown(e: KeyboardEvent) {
       activeIndex.value = Math.max(-0.5, activeIndex.value - 1)
       break
     case 'ArrowRight':
-      activeIndex.value = Math.min(NAV_LINKS.length - 0.5, activeIndex.value + 1)
+      activeIndex.value = Math.min(navLinks.value.length - 0.5, activeIndex.value + 1)
       break
     case 'ArrowUp':
       // 触发悬浮
@@ -206,7 +235,7 @@ function handleKeydown(e: KeyboardEvent) {
       if (isPinching.value) {
         const roundedIndex = Math.round(activeIndex.value)
         if (Math.abs(activeIndex.value - roundedIndex) < 0.4) {
-             const currentLink = NAV_LINKS[roundedIndex]
+             const currentLink = navLinks.value[roundedIndex]
              if (currentLink && selectedId.value !== currentLink.id) {
                handleSelect(currentLink)
              }
@@ -286,7 +315,7 @@ function detectHands() {
           isPinching.value = distance < 0.05
           
           const roundedIndex = Math.round(activeIndex.value)
-          const currentLink = NAV_LINKS[roundedIndex]
+          const currentLink = navLinks.value[roundedIndex]
           const isTargetInRange = Math.abs(activeIndex.value - roundedIndex) < 0.4 && currentLink
           
           // 悬浮（捏合）逻辑：如果捏合且在卡片范围内，则翻转
@@ -316,7 +345,7 @@ function detectHands() {
             // 增加阈值防抖 (Dead zone)
             if (Math.abs(delta) > 0.001) { 
                activeIndex.value -= delta * 4 
-               activeIndex.value = Math.max(-0.5, Math.min(NAV_LINKS.length - 0.5, activeIndex.value))
+               activeIndex.value = Math.max(-0.5, Math.min(navLinks.value.length - 0.5, activeIndex.value))
             }
           }
           lastPalmX = currentPalmX
@@ -361,6 +390,24 @@ function handleSelect(link: any) {
     }
   }, 1500)
 }
+
+watch(
+  () => navLinks.value.length,
+  (length, previousLength) => {
+    if (length === 0) {
+      activeIndex.value = -0.5
+      return
+    }
+
+    if (!previousLength) {
+      activeIndex.value = Math.floor(length / 2)
+      return
+    }
+
+    activeIndex.value = Math.max(-0.5, Math.min(length - 0.5, activeIndex.value))
+  },
+  { immediate: true },
+)
 
 function getCardStyle(index: number) {
     const radius = 1000 
@@ -490,11 +537,13 @@ onUnmounted(() => {
     cancelAnimationFrame(animationFrameId)
   }
 })
+
+onMounted(() => {
+  loadGuides()
+})
 </script>
 
 <template>
-  <Header />
-  
   <div class="min-h-screen relative">
     
     <!-- 模式切换按钮 (始终显示) -->
@@ -503,14 +552,14 @@ onUnmounted(() => {
         @click="isTarotMode = !isTarotMode"
         class="
           p-4 rounded-full shadow-2xl backdrop-blur-md transition-all duration-500
-          border border-gray-200
+          border border-gray-200 dark:border-white/20
           group
         "
-        :class="isTarotMode ? 'bg-white/80 hover:bg-gray-50' : 'bg-white/80 hover:bg-gray-100'"
+        :class="isTarotMode ? 'bg-white/80 dark:bg-[#2a1e3f]/88 hover:bg-gray-50 dark:hover:bg-[#3a2858]' : 'bg-white/80 dark:bg-[#121820]/80 hover:bg-gray-100 dark:hover:bg-[#1a212a]'"
         :title="isTarotMode ? '返回普通视图' : '进入塔罗模式 (Beta)'"
       >
-        <LayoutGrid v-if="isTarotMode" class="w-6 h-6 text-gray-700" />
-        <Sparkles v-else class="w-6 h-6 text-purple-600 group-hover:rotate-12 transition-transform" />
+        <LayoutGrid v-if="isTarotMode" class="w-6 h-6 text-gray-700 dark:text-white" />
+        <Sparkles v-else class="w-6 h-6 text-purple-600 dark:text-purple-400 group-hover:rotate-12 transition-transform" />
       </button>
     </div>
 
@@ -524,9 +573,19 @@ onUnmounted(() => {
       leave-to-class="opacity-0"
     >
       <div v-if="!isTarotMode" class="container mx-auto px-6 py-24 min-h-screen">
+        <div class="max-w-4xl mx-auto mb-8 space-y-3">
+          <p v-if="guidesLoading" class="rounded-2xl bg-black/5 dark:bg-[#121820]/80 px-4 py-3 text-sm text-muted">
+            正在同步 GUIDE 列表...
+          </p>
+
+          <p v-if="guidesError" class="rounded-2xl bg-amber-500/10 px-4 py-3 text-sm text-amber-600 dark:text-amber-400">
+            {{ guidesError }}。当前仅展示可用的固定导航项。
+          </p>
+        </div>
+
         <div :class="['grid gap-8', gridColsClass]">
           <NavCard
-            v-for="(link, index) in NAV_LINKS"
+            v-for="(link, index) in navLinks"
             :key="link.id"
             :nav-link="link"
             :index="index"
@@ -534,8 +593,8 @@ onUnmounted(() => {
           />
         </div>
 
-        <div v-if="NAV_LINKS.length === 0" class="text-center py-20">
-          <p class="text-gray-400 font-serif text-lg">暂无导航项</p>
+        <div v-if="navLinks.length === 0" class="text-center py-20">
+          <p class="text-gray-400 dark:text-gray-300 font-serif text-lg">暂无导航项</p>
         </div>
       </div>
     </Transition>
@@ -584,7 +643,7 @@ onUnmounted(() => {
 
                 <button 
                     @click="rotateCamera"
-                    class="absolute top-2 right-2 p-1 rounded-full bg-black/50 hover:bg-white/20 text-white/80 transition-all opacity-0 group-hover:opacity-100"
+                    class="absolute top-2 right-2 p-1 rounded-full bg-black/50 hover:bg-black/65 text-white/80 transition-all opacity-0 group-hover:opacity-100"
                     title="旋转摄像头"
                 >
                     <RotateCw class="w-3 h-3" />
@@ -596,7 +655,7 @@ onUnmounted(() => {
         <div class="relative z-10 w-full h-[70vh] flex items-center justify-center perspective-[1200px]">
           <div class="relative w-full h-full flex items-center justify-center transform-style-3d">
             <div 
-              v-for="(link, index) in NAV_LINKS" 
+              v-for="(link, index) in navLinks" 
               :key="link.id"
               class="absolute w-72 h-[420px] rounded-xl shadow-2xl overflow-hidden transition-all duration-500 ease-out will-change-transform
                      backdrop-blur-md
@@ -709,7 +768,7 @@ onUnmounted(() => {
               
               <div v-if="selectedId === link.id" class="absolute inset-0 z-50 flex flex-wrap pointer-events-none">
                   <div v-for="n in 16" :key="n" 
-                       class="w-1/4 h-1/4 bg-gray-100 animate-piece border border-gray-200" 
+                       class="w-1/4 h-1/4 bg-gray-100 dark:bg-gray-800 animate-piece border border-gray-200 dark:border-white/10" 
                        :style="{ 
                          animationDelay: `${Math.random() * 0.2}s`,
                          animationDuration: `${0.8 + Math.random() * 0.4}s`,
@@ -725,10 +784,10 @@ onUnmounted(() => {
         
         <!-- 底部标题 -->
         <div class="absolute bottom-12 left-0 right-0 text-center z-10 pointer-events-none">
-           <h1 class="text-3xl md:text-4xl font-serif bg-clip-text text-transparent bg-gradient-to-r from-gray-600 via-gray-900 to-gray-600 opacity-90 tracking-widest drop-shadow-2xl">
+           <h1 class="text-3xl md:text-4xl font-serif bg-clip-text text-transparent bg-gradient-to-r from-gray-600 via-gray-900 to-gray-600 dark:from-gray-400 dark:via-white dark:to-gray-400 opacity-90 tracking-widest drop-shadow-2xl">
              FARAMITA
            </h1>
-           <p class="text-xs text-gray-500 mt-2 tracking-[0.3em]">彼岸 · 导航</p>
+           <p class="text-xs text-gray-500 dark:text-gray-300 mt-2 tracking-[0.3em]">彼岸 · 导航</p>
         </div>
       </div>
     </Transition>

@@ -7,5 +7,9 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface AdminUserMapper {
 
+    long countAll();
+
     AdminUser findByUsername(@Param("username") String username);
+
+    int insert(AdminUser adminUser);
 }
