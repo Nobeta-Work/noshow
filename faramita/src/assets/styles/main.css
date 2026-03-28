@@ -1,0 +1,158 @@
+/**
+ * Faramita Design System
+ * 核心设计理念：极简、衬线体、呼吸感、流畅过渡
+ */
+
+/* 导入 Google Fonts */
+/* Noto Serif SC: 中文衬线体 | Playfair Display: 英文标题衬线体 | Inter: UI 字体 */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Noto+Serif+SC:wght@300;400;500;700&family=Playfair+Display:ital,wght@0,400;0,600;1,400&display=swap');
+
+@import "tailwindcss";
+
+@custom-variant dark (&& :where(.dark, .dark *));
+
+@theme {
+  /* 字体系统 */
+  --font-serif: 'Playfair Display', 'Noto Serif SC', serif;
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+
+  /* 动画系统 */
+  --ease-out-expo: cubic-bezier(0.19, 1, 0.22, 1);
+  --ease-in-out-soft: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@layer base {
+  :root {
+    /* --- 亮色主题 (Light Mode) --- */
+    /* 背景色：米白/纸张质感，而非纯白 */
+    --bg-primary: #FAFAFA;
+    --bg-secondary: #FFFFFF;
+    
+    /* 文字颜色：深灰而非纯黑，减少视觉疲劳 */
+    --text-primary: #1A1A1A;
+    --text-secondary: #666666;
+    --text-tertiary: #999999;
+    
+    /* 边框与装饰 */
+    --border-subtle: rgba(0, 0, 0, 0.06);
+    --border-hover: rgba(0, 0, 0, 0.12);
+    --shadow-soft: 0 4px 20px -2px rgba(0, 0, 0, 0.05);
+    
+    /* 交互色 */
+    --accent-color: #1A1A1A;
+    
+    /* 动效配置 */
+    --transition-duration: 0.5s;
+    --transition-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .dark {
+    /* --- 暗色主题 (Dark Mode) --- */
+    /* 背景色：极简纯黑，提升对比度 */
+    --bg-primary: #050505;
+    --bg-secondary: #0A0A0A;
+    
+    /* 文字颜色：更亮一点的白，增加可读性 */
+    --text-primary: #F5F5F5;
+    --text-secondary: #A3A3A3;
+    --text-tertiary: #525252;
+    
+    /* 边框与装饰 */
+    --border-subtle: rgba(255, 255, 255, 0.08);
+    --border-hover: rgba(255, 255, 255, 0.2);
+    --shadow-soft: 0 8px 40px -4px rgba(0, 0, 0, 0.8);
+    
+    /* 交互色 */
+    --accent-color: #FFFFFF;
+  }
+
+  /* 全局重置与基础样式 */
+  html {
+    @apply antialiased scroll-smooth;
+    /* 核心：背景色与文字色的全局过渡 - 优化曲线 */
+    transition: background-color 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94),
+                color 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94),
+                border-color 0.4s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  }
+
+  body {
+    background-color: var(--bg-primary);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    line-height: 1.6;
+    /* 同样应用过渡 */
+    transition: inherit;
+  }
+}
+
+@layer utilities {
+  /* 高级感过渡工具类 */
+  .smooth-transition {
+    transition-property: color, background-color, border-color, transform, opacity, box-shadow, filter;
+    transition-duration: var(--transition-duration);
+    transition-timing-function: var(--transition-ease);
+  }
+  
+  /* 标题字体 */
+  .font-heading {
+    font-family: var(--font-serif);
+  }
+  
+  /* 玻璃态 - 更细腻 */
+  .glass-panel {
+    background: rgba(255, 255, 255, 0.7);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border-subtle);
+  }
+  
+  .dark .glass-panel {
+    background: rgba(15, 15, 15, 0.6);
+    border: 1px solid var(--border-subtle);
+  }
+
+  .surface-panel {
+    @apply border border-black/5 dark:border-white/10 bg-white/80 dark:bg-[#0c1015]/82 backdrop-blur-xl;
+  }
+
+  .surface-panel-strong {
+    @apply border border-black/5 dark:border-white/10 bg-white dark:bg-[#10151b];
+  }
+
+  .surface-input {
+    @apply rounded-2xl border border-black/10 dark:border-white/10 bg-white dark:bg-[#121820] px-4 py-3 text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 outline-none focus:border-gray-400 dark:focus:border-white/30;
+  }
+
+  .surface-button-primary {
+    @apply inline-flex items-center justify-center rounded-full bg-gray-900 text-white hover:bg-black transition-colors disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#1a212a] dark:text-white dark:hover:bg-[#242d38] dark:border dark:border-white/10;
+  }
+
+  .surface-button-secondary {
+    @apply inline-flex items-center justify-center rounded-full border border-black/10 dark:border-white/10 bg-white/75 dark:bg-[#121820]/80 px-6 py-3 text-sm text-gray-700 dark:text-gray-200 hover:border-gray-400 hover:bg-gray-100 transition-colors dark:hover:border-white/30 dark:hover:bg-[#1a212a];
+  }
+
+  .surface-button-icon {
+    @apply inline-flex items-center justify-center rounded-full border border-black/5 dark:border-white/10 bg-white/80 dark:bg-[#121820]/80 p-3 text-gray-700 dark:text-gray-200 hover:bg-gray-100 transition-colors dark:hover:bg-[#1a212a];
+  }
+
+  .text-theme-muted {
+    @apply text-gray-500 dark:text-gray-300;
+  }
+
+  .text-theme-subtle {
+    @apply text-gray-400 dark:text-gray-300;
+  }
+
+  .surface-menu-item {
+    @apply flex items-center gap-3 px-4 py-3 text-gray-700 dark:text-gray-200 hover:bg-gray-50 transition-colors dark:hover:bg-[#1a212a];
+  }
+}
+
+/* 
+  View Transition API 适配 
+  只有在浏览器支持且 JS 触发时才生效
+*/
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}

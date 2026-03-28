@@ -1,0 +1,44 @@
+import type { ApiResponse } from '@/types/api'
+import { ApiError } from '@/types/api'
+
+const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
+
+function buildUrl(path: string) {
+  return `${apiBaseUrl}${path}`
+}
+
+export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers)
+
+  if (!headers.has('Content-Type') && init.body) {
+    headers.set('Content-Type', 'application/json')
+  }
+
+  const response = await fetch(buildUrl(path), {
+    credentials: 'include',
+    ...init,
+    headers,
+  })
+
+  const text = await response.text()
+  let payload: ApiResponse<T> | null = null
+
+  if (text) {
+    try {
+      payload = JSON.parse(text) as ApiResponse<T>
+    } catch {
+      payload = null
+    }
+  }
+
+  if (!response.ok || (payload && !payload.success)) {
+    throw new ApiError(
+      response.status,
+      payload?.code ?? `HTTP_${response.status}`,
+      payload?.message ?? '请求失败',
+      payload?.fieldErrors,
+    )
+  }
+
+  return payload?.data as T
+}

@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+    PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="online.faramita.backend.guide.mapper.GuideProjectMapper">
+
+    <sql id="GuideProjectColumns">
+        id,
+        slug,
+        title,
+        subtitle,
+        description,
+        logo_url,
+        markdown_content,
+        download_url,
+        download_label,
+        web_version_url,
+        web_version_label,
+        status,
+        sort_order,
+        created_by,
+        updated_by,
+        created_at,
+        updated_at
+    </sql>
+
+    <select id="findAdminList" resultType="GuideProject">
+        SELECT
+            <include refid="GuideProjectColumns"/>
+        FROM guide_project
+        ORDER BY sort_order ASC, updated_at DESC, id DESC
+    </select>
+
+    <select id="findById" parameterType="long" resultType="GuideProject">
+        SELECT
+            <include refid="GuideProjectColumns"/>
+        FROM guide_project
+        WHERE id = #{id}
+        LIMIT 1
+    </select>
+
+    <select id="countBySlugExcludingId" resultType="long">
+        SELECT COUNT(1)
+        FROM guide_project
+        WHERE slug = #{slug}
+        <if test="excludeId != null">
+            AND id != #{excludeId}
+        </if>
+    </select>
+
+    <insert id="insert" parameterType="GuideProject" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO guide_project (
+            slug,
+            title,
+            subtitle,
+            description,
+            logo_url,
+            markdown_content,
+            download_url,
+            download_label,
+            web_version_url,
+            web_version_label,
+            status,
+            sort_order,
+            created_by,
+            updated_by
+        ) VALUES (
+            #{slug},
+            #{title},
+            #{subtitle},
+            #{description},
+            #{logoUrl},
+            #{markdownContent},
+            #{downloadUrl},
+            #{downloadLabel},
+            #{webVersionUrl},
+            #{webVersionLabel},
+            #{status},
+            #{sortOrder},
+            #{createdBy},
+            #{updatedBy}
+        )
+    </insert>
+
+    <update id="update" parameterType="GuideProject">
+        UPDATE guide_project
+        SET
+            slug = #{slug},
+            title = #{title},
+            subtitle = #{subtitle},
+            description = #{description},
+            logo_url = #{logoUrl},
+            markdown_content = #{markdownContent},
+            download_url = #{downloadUrl},
+            download_label = #{downloadLabel},
+            web_version_url = #{webVersionUrl},
+            web_version_label = #{webVersionLabel},
+            status = #{status},
+            sort_order = #{sortOrder},
+            updated_by = #{updatedBy},
+            updated_at = NOW()
+        WHERE id = #{id}
+    </update>
+
+    <select id="findPublishedList" resultType="GuideProject">
+        SELECT
+            <include refid="GuideProjectColumns"/>
+        FROM guide_project
+        WHERE status = 'PUBLISHED'
+        ORDER BY sort_order ASC, updated_at DESC, id DESC
+    </select>
+
+    <select id="findPublishedBySlug" parameterType="string" resultType="GuideProject">
+        SELECT
+            <include refid="GuideProjectColumns"/>
+        FROM guide_project
+        WHERE slug = #{slug}
+          AND status = 'PUBLISHED'
+        LIMIT 1
+    </select>
+
+</mapper>
