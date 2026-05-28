@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { LogOut } from 'lucide-vue-next'
@@ -21,18 +21,20 @@ async function handleLogout() {
   <div class="min-h-screen flex flex-col">
     <header class="sticky top-0 z-50 border-b border-black/5 dark:border-white/10 bg-white/90 dark:bg-[#080b10]/92 backdrop-blur-xl">
       <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between gap-4">
-        <div class="flex items-center gap-6">
-          <RouterLink to="/admin/guides" class="font-heading text-xl text-gray-900 dark:text-white">
-            Faramita Admin
+        <div class="flex items-center gap-6 md:gap-8">
+          <RouterLink to="/" class="group cursor-pointer block">
+            <h1 class="text-xl md:text-2xl font-heading font-medium tracking-wide flex items-center gap-2">
+              <span class="text-gray-900 dark:text-white smooth-transition">Faramita</span>
+              <span class="text-gray-300 dark:text-white/40 text-lg md:text-xl font-light pb-1 smooth-transition">|</span>
+              <span class="text-gray-500 dark:text-gray-300 text-base md:text-lg smooth-transition font-sans font-light tracking-widest">彼岸</span>
+            </h1>
           </RouterLink>
 
-          <nav class="hidden md:flex items-center gap-4 text-sm text-muted">
-            <RouterLink to="/admin/guides" class="hover:text-gray-900 dark:hover:text-white transition-colors">
-              GUIDE 管理
-            </RouterLink>
-            <RouterLink to="/" class="hover:text-gray-900 dark:hover:text-white transition-colors">
-              返回站点
-            </RouterLink>
+          <nav class="hidden md:flex items-center gap-4 text-sm font-medium text-gray-500 dark:text-gray-400 font-sans">
+            <RouterLink to="/" class="hover:text-gray-900 dark:hover:text-white transition-colors">首页</RouterLink>
+            <RouterLink to="/admin/guides" class="hover:text-gray-900 dark:hover:text-white transition-colors">GUIDE</RouterLink>
+            <RouterLink to="/admin/files" class="hover:text-gray-900 dark:hover:text-white transition-colors">文件</RouterLink>
+            <RouterLink to="/admin/images" class="hover:text-gray-900 dark:hover:text-white transition-colors">图片</RouterLink>
           </nav>
         </div>
 

@@ -12,6 +12,7 @@ import { RotateCw, Sparkles, LayoutGrid } from 'lucide-vue-next'
 import { getPublicGuides } from '@/api/guides'
 import { ApiError } from '@/types/api'
 import type { GuidePublicListItem } from '@/types/guide'
+import { GUIDE_PROJECTS } from '@/config/guideProjects'
 
 const router = useRouter()
 const guides = ref<GuidePublicListItem[]>([])
@@ -34,10 +35,22 @@ const navLinks = computed<NavLink[]>(() => [
   })),
 ])
 
+const fallbackNavLinks = GUIDE_PROJECTS.map((project) => ({
+  id: project.id,
+  title: project.title,
+  subtitle: project.subtitle,
+  url: `/guide/${project.slug}`,
+  iconPath: project.iconPath,
+  description: project.description,
+}))
+
+const displayLinks = computed(() => navLinks.value.length > 0 ? navLinks.value : fallbackNavLinks)
+
 const gridColsClass = computed(() => {
-  const count = navLinks.value.length
-  if (count <= 4) return 'grid-cols-1 max-w-md mx-auto'
-  else if (count <= 8) return 'grid-cols-1 md:grid-cols-2 lg:grid-cols-4'
+  const displayCount = displayLinks.value.length
+  if (displayCount === 1) return 'grid-cols-1 max-w-2xl mx-auto'
+  else if (displayCount === 2) return 'grid-cols-1 md:grid-cols-2 max-w-4xl mx-auto'
+  else if (displayCount === 3) return 'grid-cols-1 md:grid-cols-3 max-w-6xl mx-auto'
   else return 'grid-cols-1 md:grid-cols-2 lg:grid-cols-4'
 })
 
@@ -190,7 +203,7 @@ function moveDrag(x: number) {
   
   const newIndex = startActiveIndex - deltaX * sensitivity
   // 限制范围
-  activeIndex.value = Math.max(-0.5, Math.min(navLinks.value.length - 0.5, newIndex))
+  activeIndex.value = Math.max(-0.5, Math.min(displayLinks.value.length - 0.5, newIndex))
 }
 
 // 增加手势移动防抖 (MediaPipe)
@@ -219,7 +232,7 @@ function handleKeydown(e: KeyboardEvent) {
       activeIndex.value = Math.max(-0.5, activeIndex.value - 1)
       break
     case 'ArrowRight':
-      activeIndex.value = Math.min(navLinks.value.length - 0.5, activeIndex.value + 1)
+      activeIndex.value = Math.min(displayLinks.value.length - 0.5, activeIndex.value + 1)
       break
     case 'ArrowUp':
       // 触发悬浮
@@ -235,7 +248,7 @@ function handleKeydown(e: KeyboardEvent) {
       if (isPinching.value) {
         const roundedIndex = Math.round(activeIndex.value)
         if (Math.abs(activeIndex.value - roundedIndex) < 0.4) {
-             const currentLink = navLinks.value[roundedIndex]
+             const currentLink = displayLinks.value[roundedIndex]
              if (currentLink && selectedId.value !== currentLink.id) {
                handleSelect(currentLink)
              }
@@ -315,7 +328,7 @@ function detectHands() {
           isPinching.value = distance < 0.05
           
           const roundedIndex = Math.round(activeIndex.value)
-          const currentLink = navLinks.value[roundedIndex]
+          const currentLink = displayLinks.value[roundedIndex]
           const isTargetInRange = Math.abs(activeIndex.value - roundedIndex) < 0.4 && currentLink
           
           // 悬浮（捏合）逻辑：如果捏合且在卡片范围内，则翻转
@@ -345,7 +358,7 @@ function detectHands() {
             // 增加阈值防抖 (Dead zone)
             if (Math.abs(delta) > 0.001) { 
                activeIndex.value -= delta * 4 
-               activeIndex.value = Math.max(-0.5, Math.min(navLinks.value.length - 0.5, activeIndex.value))
+    activeIndex.value = Math.max(-0.5, Math.min(displayLinks.value.length - 0.5, activeIndex.value))
             }
           }
           lastPalmX = currentPalmX
@@ -392,7 +405,7 @@ function handleSelect(link: any) {
 }
 
 watch(
-  () => navLinks.value.length,
+  () => displayLinks.value.length,
   (length, previousLength) => {
     if (length === 0) {
       activeIndex.value = -0.5
@@ -579,13 +592,13 @@ onMounted(() => {
           </p>
 
           <p v-if="guidesError" class="rounded-2xl bg-amber-500/10 px-4 py-3 text-sm text-amber-600 dark:text-amber-400">
-            {{ guidesError }}。当前仅展示可用的固定导航项。
+            {{ guidesError }}。当前仅展示已发布项目。
           </p>
         </div>
 
         <div :class="['grid gap-8', gridColsClass]">
           <NavCard
-            v-for="(link, index) in navLinks"
+            v-for="(link, index) in displayLinks"
             :key="link.id"
             :nav-link="link"
             :index="index"
@@ -593,7 +606,7 @@ onMounted(() => {
           />
         </div>
 
-        <div v-if="navLinks.length === 0" class="text-center py-20">
+        <div v-if="displayLinks.length === 0" class="text-center py-20">
           <p class="text-gray-400 dark:text-gray-300 font-serif text-lg">暂无导航项</p>
         </div>
       </div>
@@ -655,7 +668,7 @@ onMounted(() => {
         <div class="relative z-10 w-full h-[70vh] flex items-center justify-center perspective-[1200px]">
           <div class="relative w-full h-full flex items-center justify-center transform-style-3d">
             <div 
-              v-for="(link, index) in navLinks" 
+              v-for="(link, index) in displayLinks" 
               :key="link.id"
               class="absolute w-72 h-[420px] rounded-xl shadow-2xl overflow-hidden transition-all duration-500 ease-out will-change-transform
                      backdrop-blur-md

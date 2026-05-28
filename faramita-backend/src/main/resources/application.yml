@@ -11,6 +11,10 @@ spring:
   jackson:
     time-zone: Asia/Shanghai
     date-format: yyyy-MM-dd HH:mm:ss
+  servlet:
+    multipart:
+      max-file-size: ${faramita.upload.hard-max-file-size}
+      max-request-size: ${faramita.upload.hard-max-request-size}
 
 server:
   port: ${faramita.server.port}
@@ -23,13 +27,20 @@ server:
 
 mybatis:
   mapper-locations: classpath*:mapper/**/*.xml
-  type-aliases-package: online.faramita.backend.auth.model,online.faramita.backend.guide.model
+  type-aliases-package: online.faramita.backend.auth.model,online.faramita.backend.guide.model,online.faramita.backend.media.model
   configuration:
     map-underscore-to-camel-case: true
 
 app:
   cors:
     allowed-origins: ${faramita.cors.allowed-origins}
+  storage:
+    root-path: ${faramita.storage.root-path}
+  upload:
+    image-allowed-extensions: ${faramita.upload.image-allowed-extensions}
+    file-allowed-extensions: ${faramita.upload.file-allowed-extensions}
+    image-max-file-size-mb: ${faramita.upload.image-max-file-size-mb}
+    file-max-file-size-mb: ${faramita.upload.file-max-file-size-mb}
   init-admin:
     enabled: ${faramita.init-admin.enabled}
     username: ${faramita.init-admin.username}

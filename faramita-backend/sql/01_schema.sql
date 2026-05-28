@@ -15,6 +15,32 @@ CREATE TABLE IF NOT EXISTS admin_user (
     UNIQUE KEY uk_admin_user_username (username)
 );
 
+CREATE TABLE IF NOT EXISTS gallery_image (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    original_filename VARCHAR(255) NOT NULL,
+    display_name VARCHAR(255) NOT NULL,
+    content_type VARCHAR(100) NOT NULL,
+    file_size BIGINT NOT NULL,
+    width INT,
+    height INT,
+    storage_key VARCHAR(500) NOT NULL,
+    uploaded_by BIGINT NOT NULL,
+    uploaded_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_gallery_image_uploaded_by FOREIGN KEY (uploaded_by) REFERENCES admin_user (id)
+);
+
+CREATE TABLE IF NOT EXISTS stored_file (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    original_filename VARCHAR(255) NOT NULL,
+    extension VARCHAR(20),
+    content_type VARCHAR(100) NOT NULL,
+    file_size BIGINT NOT NULL,
+    storage_key VARCHAR(500) NOT NULL,
+    uploaded_by BIGINT NOT NULL,
+    uploaded_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT fk_stored_file_uploaded_by FOREIGN KEY (uploaded_by) REFERENCES admin_user (id)
+);
+
 CREATE TABLE IF NOT EXISTS guide_project (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,
     slug VARCHAR(64) NOT NULL,
@@ -23,6 +49,14 @@ CREATE TABLE IF NOT EXISTS guide_project (
     description VARCHAR(300) NOT NULL,
     logo_url VARCHAR(500) NULL,
     markdown_content LONGTEXT NOT NULL,
+    main_action_type VARCHAR(50) NULL,
+    main_external_url VARCHAR(500) NULL,
+    main_file_id BIGINT NULL,
+    main_link_label VARCHAR(100) NULL,
+    secondary_action_type VARCHAR(50) NULL,
+    secondary_external_url VARCHAR(500) NULL,
+    secondary_file_id BIGINT NULL,
+    secondary_link_label VARCHAR(100) NULL,    
     download_url VARCHAR(500) NULL,
     download_label VARCHAR(100) NULL,
     web_version_url VARCHAR(500) NULL,

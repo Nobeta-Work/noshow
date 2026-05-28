@@ -21,18 +21,7 @@ public class GuidePublicService {
 
     public List<GuidePublicListItemResponse> listPublished() {
         return guideProjectMapper.findPublishedList().stream()
-            .map(project -> new GuidePublicListItemResponse(
-                project.getSlug(),
-                project.getTitle(),
-                project.getSubtitle(),
-                project.getDescription(),
-                project.getLogoUrl(),
-                project.getDownloadUrl(),
-                project.getDownloadLabel(),
-                project.getWebVersionUrl(),
-                project.getWebVersionLabel(),
-                project.getSortOrder()
-            ))
+            .map(this::toPublicListItem)
             .toList();
     }
 
@@ -42,6 +31,33 @@ public class GuidePublicService {
             throw new BusinessException(HttpStatus.NOT_FOUND, "GUIDE_NOT_FOUND", "GUIDE 不存在或未发布");
         }
 
+        return toPublicDetail(project);
+    }
+
+    private GuidePublicListItemResponse toPublicListItem(GuideProject project) {
+        return new GuidePublicListItemResponse(
+            project.getSlug(),
+            project.getTitle(),
+            project.getSubtitle(),
+            project.getDescription(),
+            project.getLogoUrl(),
+            project.getMainActionType(),
+            project.getMainExternalUrl(),
+            project.getMainFileId(),
+            project.getMainLinkLabel(),
+            project.getSecondaryActionType(),
+            project.getSecondaryExternalUrl(),
+            project.getSecondaryFileId(),
+            project.getSecondaryLinkLabel(),
+            firstNonBlank(project.getDownloadUrl(), project.getMainExternalUrl()),
+            firstNonBlank(project.getDownloadLabel(), project.getMainLinkLabel()),
+            firstNonBlank(project.getWebVersionUrl(), project.getSecondaryExternalUrl()),
+            firstNonBlank(project.getWebVersionLabel(), project.getSecondaryLinkLabel()),
+            project.getSortOrder()
+        );
+    }
+
+    private GuidePublicDetailResponse toPublicDetail(GuideProject project) {
         return new GuidePublicDetailResponse(
             project.getSlug(),
             project.getTitle(),
@@ -49,11 +65,31 @@ public class GuidePublicService {
             project.getDescription(),
             project.getLogoUrl(),
             project.getMarkdownContent(),
-            project.getDownloadUrl(),
-            project.getDownloadLabel(),
-            project.getWebVersionUrl(),
-            project.getWebVersionLabel(),
+            project.getMainActionType(),
+            project.getMainExternalUrl(),
+            project.getMainFileId(),
+            project.getMainLinkLabel(),
+            project.getSecondaryActionType(),
+            project.getSecondaryExternalUrl(),
+            project.getSecondaryFileId(),
+            project.getSecondaryLinkLabel(),
+            firstNonBlank(project.getDownloadUrl(), project.getMainExternalUrl()),
+            firstNonBlank(project.getDownloadLabel(), project.getMainLinkLabel()),
+            firstNonBlank(project.getWebVersionUrl(), project.getSecondaryExternalUrl()),
+            firstNonBlank(project.getWebVersionLabel(), project.getSecondaryLinkLabel()),
             project.getSortOrder()
         );
+    }
+
+    private String firstNonBlank(String... values) {
+        for (String value : values) {
+            if (value != null) {
+                String trimmed = value.trim();
+                if (!trimmed.isEmpty()) {
+                    return trimmed;
+                }
+            }
+        }
+        return null;
     }
 }

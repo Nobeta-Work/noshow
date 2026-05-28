@@ -13,6 +13,14 @@ public class GuideProject {
     private String description;
     private String logoUrl;
     private String markdownContent;
+    private String mainActionType;
+    private String mainExternalUrl;
+    private Long mainFileId;
+    private String mainLinkLabel;
+    private String secondaryActionType;
+    private String secondaryExternalUrl;
+    private Long secondaryFileId;
+    private String secondaryLinkLabel;
     private String downloadUrl;
     private String downloadLabel;
     private String webVersionUrl;
@@ -78,6 +86,70 @@ public class GuideProject {
 
     public void setMarkdownContent(String markdownContent) {
         this.markdownContent = markdownContent;
+    }
+
+    public String getMainActionType() {
+        return mainActionType;
+    }
+
+    public void setMainActionType(String mainActionType) {
+        this.mainActionType = mainActionType;
+    }
+
+    public String getMainExternalUrl() {
+        return mainExternalUrl;
+    }
+
+    public void setMainExternalUrl(String mainExternalUrl) {
+        this.mainExternalUrl = mainExternalUrl;
+    }
+
+    public Long getMainFileId() {
+        return mainFileId;
+    }
+
+    public void setMainFileId(Long mainFileId) {
+        this.mainFileId = mainFileId;
+    }
+
+    public String getMainLinkLabel() {
+        return mainLinkLabel;
+    }
+
+    public void setMainLinkLabel(String mainLinkLabel) {
+        this.mainLinkLabel = mainLinkLabel;
+    }
+
+    public String getSecondaryActionType() {
+        return secondaryActionType;
+    }
+
+    public void setSecondaryActionType(String secondaryActionType) {
+        this.secondaryActionType = secondaryActionType;
+    }
+
+    public String getSecondaryExternalUrl() {
+        return secondaryExternalUrl;
+    }
+
+    public void setSecondaryExternalUrl(String secondaryExternalUrl) {
+        this.secondaryExternalUrl = secondaryExternalUrl;
+    }
+
+    public Long getSecondaryFileId() {
+        return secondaryFileId;
+    }
+
+    public void setSecondaryFileId(Long secondaryFileId) {
+        this.secondaryFileId = secondaryFileId;
+    }
+
+    public String getSecondaryLinkLabel() {
+        return secondaryLinkLabel;
+    }
+
+    public void setSecondaryLinkLabel(String secondaryLinkLabel) {
+        this.secondaryLinkLabel = secondaryLinkLabel;
     }
 
     public String getDownloadUrl() {

@@ -27,6 +27,10 @@ const errorMessage = ref('')
 const notFound = ref(false)
 
 const renderedMarkdown = computed(() => (project.value ? md.render(project.value.markdownContent) : ''))
+const primaryLinkHref = computed(() => project.value?.downloadUrl ?? project.value?.mainExternalUrl ?? '')
+const primaryLinkLabel = computed(() => project.value?.downloadLabel ?? project.value?.mainLinkLabel ?? '前往链接')
+const secondaryLinkHref = computed(() => project.value?.webVersionUrl ?? project.value?.secondaryExternalUrl ?? '')
+const secondaryLinkLabel = computed(() => project.value?.webVersionLabel ?? project.value?.secondaryLinkLabel ?? '更多链接')
 
 async function loadProject() {
   loading.value = true
@@ -106,22 +110,23 @@ watch(currentSlug, () => {
 
           <div class="flex flex-col sm:flex-row gap-4">
             <a
-              :href="project.mainLink"
+              v-if="primaryLinkHref"
+              :href="primaryLinkHref"
               target="_blank"
               rel="noopener noreferrer"
               class="surface-button-primary rounded-xl px-6 py-3 text-sm font-medium"
             >
-              {{ project.mainLinkLabel || '前往主链接' }}
+              {{ primaryLinkLabel }}
             </a>
 
             <a
-              v-if="project.secondaryLink"
-              :href="project.secondaryLink"
+              v-if="secondaryLinkHref"
+              :href="secondaryLinkHref"
               target="_blank"
               rel="noopener noreferrer"
               class="surface-button-secondary rounded-xl"
             >
-              {{ project.secondaryLinkLabel || '前往副链接' }}
+              {{ secondaryLinkLabel }}
             </a>
           </div>
         </div>

@@ -70,21 +70,20 @@ const handleImageError = () => {
     >
       <div 
         class="
-          aspect-[4/3] w-full
+          w-full
           rounded-xl
-          bg-gray-100 dark:bg-[#121820]
+          bg-transparent
           flex items-center justify-center 
           overflow-hidden
           transition-transform duration-500 ease-out
           group-hover:scale-[1.02]
-          shadow-sm
         "
       >
         <img 
           v-if="navLink.iconPath"
           :src="navLink.iconPath" 
           :alt="navLink.title"
-          class="w-full h-full object-cover opacity-90 group-hover:opacity-100 transition-opacity duration-300"
+          class="w-full h-auto object-contain opacity-90 group-hover:opacity-100 transition-opacity duration-300"
           @load="handleImageLoad"
           @error="handleImageError"
         />

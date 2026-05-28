@@ -9,8 +9,9 @@ function buildUrl(path: string) {
 
 export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers)
+  const body = init.body
 
-  if (!headers.has('Content-Type') && init.body) {
+  if (!headers.has('Content-Type') && body && !(body instanceof FormData) && !(body instanceof Blob) && !(body instanceof URLSearchParams)) {
     headers.set('Content-Type', 'application/json')
   }
 

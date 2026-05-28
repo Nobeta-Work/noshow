@@ -7,7 +7,8 @@ import org.springframework.boot.autoconfigure.SpringBootApplication;
 @SpringBootApplication
 @MapperScan({
     "online.faramita.backend.auth.mapper",
-    "online.faramita.backend.guide.mapper"
+    "online.faramita.backend.guide.mapper",
+    "online.faramita.backend.media.mapper"
 })
 public class FaramitaBackendApplication {
 

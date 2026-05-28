@@ -6,10 +6,18 @@ public record GuidePublicListItemResponse(
     String subtitle,
     String description,
     String logoUrl,
-    String mainLink,
+    String mainActionType,
+    String mainExternalUrl,
+    Long mainFileId,
     String mainLinkLabel,
-    String secondaryLink,
+    String secondaryActionType,
+    String secondaryExternalUrl,
+    Long secondaryFileId,
     String secondaryLinkLabel,
+    String downloadUrl,
+    String downloadLabel,
+    String webVersionUrl,
+    String webVersionLabel,
     Integer sortOrder
 ) {
 }

@@ -24,13 +24,21 @@ function copyEmail() {
     class="fixed top-0 left-0 right-0 z-50 px-4 md:px-6 py-4 transition-all duration-500 border-b border-transparent dark:border-white/5 backdrop-blur-sm bg-white/80 dark:bg-[#080b10]/88"
   >
     <div class="max-w-7xl mx-auto flex items-center justify-between">
-      <RouterLink to="/" class="group cursor-pointer block">
-        <h1 class="text-2xl md:text-3xl font-heading font-medium tracking-wide flex items-center gap-2 md:gap-4">
-          <span class="text-gray-900 dark:text-white smooth-transition">Faramita</span>
-          <span class="text-gray-300 dark:text-white/40 text-xl md:text-2xl font-light pb-1 smooth-transition">|</span>
-          <span class="text-gray-500 dark:text-gray-300 text-lg md:text-xl smooth-transition font-sans font-light tracking-widest">彼岸</span>
-        </h1>
-      </RouterLink>
+      <div class="flex items-center gap-6 md:gap-8">
+        <RouterLink to="/" class="group cursor-pointer block">
+          <h1 class="text-2xl md:text-3xl font-heading font-medium tracking-wide flex items-center gap-2 md:gap-4">
+            <span class="text-gray-900 dark:text-white smooth-transition">Faramita</span>
+            <span class="text-gray-300 dark:text-white/40 text-xl md:text-2xl font-light pb-1 smooth-transition">|</span>
+            <span class="text-gray-500 dark:text-gray-300 text-lg md:text-xl smooth-transition font-sans font-light tracking-widest">彼岸</span>
+          </h1>
+        </RouterLink>
+
+        <nav class="hidden md:flex items-center gap-4 text-sm font-medium text-gray-500 dark:text-gray-400 font-sans">
+          <RouterLink to="/" class="hover:text-gray-900 dark:hover:text-white transition-colors">首页</RouterLink>
+          <RouterLink to="/gallery" class="hover:text-gray-900 dark:hover:text-white transition-colors">画廊</RouterLink>
+          <RouterLink to="/admin" class="hover:text-gray-900 dark:hover:text-white transition-colors">管理</RouterLink>
+        </nav>
+      </div>
 
       <div class="flex items-center gap-2 md:gap-3">
         <div class="hidden md:flex items-center gap-3">
@@ -57,7 +65,10 @@ function copyEmail() {
         </div>
 
         <div class="md:hidden relative">
-          <button @click="isMenuOpen = !isMenuOpen" :class="[btnClass, 'z-50']">
+          <!-- Backdrop -->
+          <div v-if="isMenuOpen" class="fixed inset-0 z-40" @click="isMenuOpen = false"></div>
+
+          <button @click="isMenuOpen = !isMenuOpen" :class="[btnClass, 'z-50', 'relative']">
             <Transition
               enter-active-class="transition duration-200 ease-out"
               enter-from-class="opacity-0 rotate-90 scale-50"
@@ -79,7 +90,7 @@ function copyEmail() {
             leave-from-class="opacity-100 scale-100 translate-y-0"
             leave-to-class="opacity-0 scale-95 translate-y-2"
           >
-            <div v-if="isMenuOpen" class="absolute right-0 top-full mt-2 w-48 py-2 rounded-xl bg-white dark:bg-[#121820]/95 shadow-xl border border-gray-100 dark:border-white/10 backdrop-blur-xl z-40">
+            <div v-if="isMenuOpen" class="absolute right-0 top-full mt-2 w-48 py-2 rounded-xl bg-white dark:bg-[#121820]/95 shadow-xl border border-gray-100 dark:border-white/10 backdrop-blur-xl z-50">
               <a href="https://github.com/Nobeta-Work" target="_blank" class="surface-menu-item">
                 <Github class="w-4 h-4" />
                 <span>Github</span>
@@ -114,3 +125,4 @@ function copyEmail() {
     </div>
   </Transition>
 </template>
+

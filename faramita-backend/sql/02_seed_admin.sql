@@ -9,7 +9,7 @@ INSERT INTO admin_user (
 SELECT
     '377877931',
     '$2a$10$rs.Q3/VHo8UIutZMqUL.Xe7cKlrfUXIMqBVSG8U1WO80EGrJ5uPyS',
-    '377877931',
+    'Chief Administrator',
     1
 WHERE NOT EXISTS (
     SELECT 1

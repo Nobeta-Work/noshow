@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+    PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+    "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="online.faramita.backend.media.mapper.GalleryImageMapper">
+
+    <sql id="GalleryImageColumns">
+        id,
+        original_filename,
+        display_name,
+        content_type,
+        file_size,
+        width,
+        height,
+        storage_key,
+        uploaded_by,
+        uploaded_at
+    </sql>
+
+    <select id="findAll" resultType="GalleryImage">
+        SELECT
+            <include refid="GalleryImageColumns"/>
+        FROM gallery_image
+        ORDER BY uploaded_at DESC, id DESC
+    </select>
+
+    <select id="findById" resultType="GalleryImage">
+        SELECT
+            <include refid="GalleryImageColumns"/>
+        FROM gallery_image
+        WHERE id = #{id}
+        LIMIT 1
+    </select>
+
+    <insert id="insert" parameterType="GalleryImage" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO gallery_image (
+            original_filename,
+            display_name,
+            content_type,
+            file_size,
+            width,
+            height,
+            storage_key,
+            uploaded_by
+        ) VALUES (
+            #{originalFilename},
+            #{displayName},
+            #{contentType},
+            #{fileSize},
+            #{width},
+            #{height},
+            #{storageKey},
+            #{uploadedBy}
+        )
+    </insert>
+</mapper>

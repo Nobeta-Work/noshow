@@ -1,10 +1,13 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import Home from '@/views/Home.vue'
 import GuideProject from '@/views/GuideProject.vue'
+import Gallery from '@/views/Gallery.vue'
 import AdminLogin from '@/views/admin/AdminLogin.vue'
 import GuideList from '@/views/admin/GuideList.vue'
 import GuideCreate from '@/views/admin/GuideCreate.vue'
 import GuideEdit from '@/views/admin/GuideEdit.vue'
+import FileManager from '@/views/admin/FileManager.vue'
+import ImageManager from '@/views/admin/ImageManager.vue'
 import { setupRouterGuards } from '@/router/guards'
 
 const router = createRouter({
@@ -22,6 +25,14 @@ const router = createRouter({
       path: '/guide/:slug',
       name: 'guide-project',
       component: GuideProject,
+      meta: {
+        layout: 'public',
+      },
+    },
+    {
+      path: '/gallery',
+      name: 'gallery',
+      component: Gallery,
       meta: {
         layout: 'public',
       },
@@ -63,6 +74,24 @@ const router = createRouter({
       path: '/admin/guides/:id/edit',
       name: 'admin-guide-edit',
       component: GuideEdit,
+      meta: {
+        layout: 'admin',
+        requiresAuth: true,
+      },
+    },
+    {
+      path: '/admin/files',
+      name: 'admin-files',
+      component: FileManager,
+      meta: {
+        layout: 'admin',
+        requiresAuth: true,
+      },
+    },
+    {
+      path: '/admin/images',
+      name: 'admin-images',
+      component: ImageManager,
       meta: {
         layout: 'admin',
         requiresAuth: true,

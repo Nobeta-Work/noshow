@@ -81,29 +81,91 @@ defineEmits<{
       <div class="surface-panel grid gap-6 rounded-3xl p-6 md:p-8">
         <div class="grid gap-6 md:grid-cols-2">
           <label class="grid gap-2">
-            <span class="text-sm font-medium text-gray-700 dark:text-gray-200">主链接</span>
-            <input v-model="form.mainLink" type="url" class="surface-input" placeholder="https://..." />
-            <span v-if="fieldErrors?.mainLink" class="text-xs text-rose-500">{{ fieldErrors.mainLink }}</span>
+            <span class="text-sm font-medium text-gray-700 dark:text-gray-200">主链接类型</span>
+            <select v-model="form.mainActionType" class="surface-input">
+              <option value="EXTERNAL_URL">EXTERNAL_URL</option>
+              <option value="FILE">FILE</option>
+            </select>
+            <span v-if="fieldErrors?.mainActionType" class="text-xs text-rose-500">{{ fieldErrors.mainActionType }}</span>
           </label>
 
           <label class="grid gap-2">
-            <span class="text-sm font-medium text-gray-700 dark:text-gray-200">主链接文案</span>
-            <input v-model="form.mainLinkLabel" type="text" class="surface-input" placeholder="前往主链接" />
-            <span v-if="fieldErrors?.mainLinkLabel" class="text-xs text-rose-500">{{ fieldErrors.mainLinkLabel }}</span>
+            <span class="text-sm font-medium text-gray-700 dark:text-gray-200">主链接地址</span>
+            <input v-model="form.mainExternalUrl" type="text" class="surface-input" placeholder="/api/files/2/download 或 https://..." />
+            <span v-if="fieldErrors?.mainExternalUrl" class="text-xs text-rose-500">{{ fieldErrors.mainExternalUrl }}</span>
           </label>
         </div>
 
         <div class="grid gap-6 md:grid-cols-2">
           <label class="grid gap-2">
-            <span class="text-sm font-medium text-gray-700 dark:text-gray-200">副链接</span>
-            <input v-model="form.secondaryLink" type="url" class="surface-input" placeholder="https://..." />
-            <span v-if="fieldErrors?.secondaryLink" class="text-xs text-rose-500">{{ fieldErrors.secondaryLink }}</span>
+            <span class="text-sm font-medium text-gray-700 dark:text-gray-200">主链接文案</span>
+            <input v-model="form.mainLinkLabel" type="text" class="surface-input" placeholder="前往主链接" />
+            <span v-if="fieldErrors?.mainLinkLabel" class="text-xs text-rose-500">{{ fieldErrors.mainLinkLabel }}</span>
           </label>
 
+          <label class="grid gap-2">
+            <span class="text-sm font-medium text-gray-700 dark:text-gray-200">主文件 ID</span>
+            <input v-model.number="form.mainFileId" type="number" min="0" class="surface-input" placeholder="可选" />
+            <span v-if="fieldErrors?.mainFileId" class="text-xs text-rose-500">{{ fieldErrors.mainFileId }}</span>
+          </label>
+        </div>
+
+        <div class="grid gap-6 md:grid-cols-2">
+          <label class="grid gap-2">
+            <span class="text-sm font-medium text-gray-700 dark:text-gray-200">副链接类型</span>
+            <select v-model="form.secondaryActionType" class="surface-input">
+              <option value="EXTERNAL_URL">EXTERNAL_URL</option>
+              <option value="FILE">FILE</option>
+            </select>
+            <span v-if="fieldErrors?.secondaryActionType" class="text-xs text-rose-500">{{ fieldErrors.secondaryActionType }}</span>
+          </label>
+
+          <label class="grid gap-2">
+            <span class="text-sm font-medium text-gray-700 dark:text-gray-200">副链接地址</span>
+            <input v-model="form.secondaryExternalUrl" type="text" class="surface-input" placeholder="/guide/... 或 https://..." />
+            <span v-if="fieldErrors?.secondaryExternalUrl" class="text-xs text-rose-500">{{ fieldErrors.secondaryExternalUrl }}</span>
+          </label>
+        </div>
+
+        <div class="grid gap-6 md:grid-cols-2">
           <label class="grid gap-2">
             <span class="text-sm font-medium text-gray-700 dark:text-gray-200">副链接文案</span>
             <input v-model="form.secondaryLinkLabel" type="text" class="surface-input" placeholder="前往副链接" />
             <span v-if="fieldErrors?.secondaryLinkLabel" class="text-xs text-rose-500">{{ fieldErrors.secondaryLinkLabel }}</span>
+          </label>
+
+          <label class="grid gap-2">
+            <span class="text-sm font-medium text-gray-700 dark:text-gray-200">副文件 ID</span>
+            <input v-model.number="form.secondaryFileId" type="number" min="0" class="surface-input" placeholder="可选" />
+            <span v-if="fieldErrors?.secondaryFileId" class="text-xs text-rose-500">{{ fieldErrors.secondaryFileId }}</span>
+          </label>
+        </div>
+
+        <div class="grid gap-6 md:grid-cols-2">
+          <label class="grid gap-2">
+            <span class="text-sm font-medium text-gray-700 dark:text-gray-200">下载地址</span>
+            <input v-model="form.downloadUrl" type="text" class="surface-input" placeholder="/downloads/..." />
+            <span v-if="fieldErrors?.downloadUrl" class="text-xs text-rose-500">{{ fieldErrors.downloadUrl }}</span>
+          </label>
+
+          <label class="grid gap-2">
+            <span class="text-sm font-medium text-gray-700 dark:text-gray-200">下载文案</span>
+            <input v-model="form.downloadLabel" type="text" class="surface-input" placeholder="下载 Faramita Worlds 安装包" />
+            <span v-if="fieldErrors?.downloadLabel" class="text-xs text-rose-500">{{ fieldErrors.downloadLabel }}</span>
+          </label>
+        </div>
+
+        <div class="grid gap-6 md:grid-cols-2">
+          <label class="grid gap-2">
+            <span class="text-sm font-medium text-gray-700 dark:text-gray-200">网页版地址</span>
+            <input v-model="form.webVersionUrl" type="text" class="surface-input" placeholder="/guide/... 或 https://..." />
+            <span v-if="fieldErrors?.webVersionUrl" class="text-xs text-rose-500">{{ fieldErrors.webVersionUrl }}</span>
+          </label>
+
+          <label class="grid gap-2">
+            <span class="text-sm font-medium text-gray-700 dark:text-gray-200">网页版文案</span>
+            <input v-model="form.webVersionLabel" type="text" class="surface-input" placeholder="前往网页版" />
+            <span v-if="fieldErrors?.webVersionLabel" class="text-xs text-rose-500">{{ fieldErrors.webVersionLabel }}</span>
           </label>
         </div>
       </div>
