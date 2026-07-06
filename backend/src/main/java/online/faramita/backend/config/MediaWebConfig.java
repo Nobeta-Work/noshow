@@ -23,9 +23,12 @@ public class MediaWebConfig implements WebMvcConfigurer {
             return;
         }
 
-        Path absoluteRoot = Paths.get(rootPath, "gallery").toAbsolutePath().normalize();
-        String location = absoluteRoot.toUri().toString();
-        registry.addResourceHandler("/gallery/files/**")
-            .addResourceLocations(location);
+        Path galleryRoot = Paths.get(rootPath, "gallery").toAbsolutePath().normalize();
+        registry.addResourceHandler("/i/**")
+            .addResourceLocations(galleryRoot.toUri().toString());
+
+        Path filesRoot = Paths.get(rootPath, "files").toAbsolutePath().normalize();
+        registry.addResourceHandler("/f/**")
+            .addResourceLocations(filesRoot.toUri().toString());
     }
 }

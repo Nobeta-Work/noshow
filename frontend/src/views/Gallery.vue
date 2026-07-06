@@ -33,7 +33,7 @@ onMounted(loadImages)
       <div>
         <p class="text-xs uppercase tracking-[0.3em] text-subtle mb-3">Gallery</p>
         <h1 class="font-heading text-3xl text-gray-900 dark:text-white mb-3">彼岸画廊</h1>
-        <p class="text-sm text-muted">展示所有已上传图片，文件路径统一由 `/gallery/files/...` 提供。</p>
+        <p class="text-sm text-muted">展示所有已上传图片，文件路径统一由 `/i/...` 提供。</p>
       </div>
 
       <button type="button" class="surface-button-secondary gap-2 px-5 py-3" @click="loadImages">

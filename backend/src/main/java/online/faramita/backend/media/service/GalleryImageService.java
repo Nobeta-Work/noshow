@@ -7,18 +7,13 @@ import online.faramita.backend.media.dto.GalleryImageListItemResponse;
 import online.faramita.backend.media.dto.GalleryImageUploadResponse;
 import online.faramita.backend.media.mapper.GalleryImageMapper;
 import online.faramita.backend.media.model.GalleryImage;
-import org.springframework.core.io.FileSystemResource;
-import org.springframework.core.io.Resource;
-import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.nio.charset.StandardCharsets;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -85,22 +80,23 @@ public class GalleryImageService {
         return galleryImage;
     }
 
-    public ResponseEntity<Resource> download(Long id) {
+    public void deleteById(Long id) {
         GalleryImage galleryImage = requireById(id);
         Path path = mediaStorageService.resolve(galleryImage.getStorageKey());
-        if (!Files.exists(path)) {
-            throw new BusinessException(HttpStatus.NOT_FOUND, "IMAGE_MISSING", "图片不存在");
+        try {
+            Files.deleteIfExists(path);
+        } catch (IOException ex) {
+            throw new BusinessException(HttpStatus.INTERNAL_SERVER_ERROR, "IMAGE_DELETE_FAILED", "图片文件删除失败");
         }
+        galleryImageMapper.deleteById(id);
+    }
 
-        Resource resource = new FileSystemResource(path);
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentDisposition(ContentDisposition.inline()
-            .filename(galleryImage.getOriginalFilename(), StandardCharsets.UTF_8)
-            .build());
-        headers.setContentType(MediaType.parseMediaType(galleryImage.getContentType()));
-        headers.setContentLength(galleryImage.getFileSize());
-
-        return new ResponseEntity<>(resource, headers, HttpStatus.OK);
+    public void updateDisplayName(Long id, String displayName) {
+        if (displayName == null || displayName.isBlank()) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "DISPLAY_NAME_REQUIRED", "展示名不能为空");
+        }
+        requireById(id);
+        galleryImageMapper.updateDisplayName(id, displayName.trim());
     }
 
     private GalleryImageListItemResponse toListItem(GalleryImage galleryImage) {
@@ -123,7 +119,7 @@ public class GalleryImageService {
         if (storageKey != null && storageKey.startsWith("gallery/")) {
             storageKey = storageKey.substring("gallery/".length());
         }
-        return "/gallery/files/" + storageKey;
+        return "/i/" + storageKey;
     }
 
     private void requireFile(MultipartFile file) {

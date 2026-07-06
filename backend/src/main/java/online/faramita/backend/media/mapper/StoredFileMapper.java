@@ -14,4 +14,6 @@ public interface StoredFileMapper {
     StoredFile findById(@Param("id") Long id);
 
     int insert(StoredFile storedFile);
+
+    int deleteById(@Param("id") Long id);
 }

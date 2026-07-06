@@ -60,7 +60,7 @@ export const GUIDE_PROJECTS: GuideProject[] = [
     slug: 'gallery',
     title: '彼岸画廊',
     subtitle: 'Faramita Gallery',
-    iconPath: '/gallery/files/2026/04/07/683a751fbeea4fdfa9cea466bd99b83.webp',
+    iconPath: '/i/2026/04/07/683a751fbeea4fdfa9cea466bd99b83.webp',
     description: '一站式图床个人图床平台',
     mainExternalUrl: '/gallery',
     mainLinkLabel: '前往彼岸画廊',

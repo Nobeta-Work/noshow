@@ -7,18 +7,13 @@ import online.faramita.backend.media.dto.StoredFileListItemResponse;
 import online.faramita.backend.media.dto.StoredFileUploadResponse;
 import online.faramita.backend.media.mapper.StoredFileMapper;
 import online.faramita.backend.media.model.StoredFile;
-import org.springframework.core.io.FileSystemResource;
-import org.springframework.core.io.Resource;
-import org.springframework.http.ContentDisposition;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.nio.charset.StandardCharsets;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -68,7 +63,7 @@ public class StoredFileService {
 
         storedFileMapper.insert(storedFile);
 
-        return new StoredFileUploadResponse(storedFile.getId(), downloadUrl(storedFile.getId()));
+        return new StoredFileUploadResponse(storedFile.getId(), downloadUrl(storedFile.getStorageKey()));
     }
 
     public StoredFile requireById(Long id) {
@@ -79,22 +74,15 @@ public class StoredFileService {
         return storedFile;
     }
 
-    public ResponseEntity<Resource> download(Long id) {
+    public void deleteById(Long id) {
         StoredFile storedFile = requireById(id);
         Path path = mediaStorageService.resolve(storedFile.getStorageKey());
-        if (!Files.exists(path)) {
-            throw new BusinessException(HttpStatus.NOT_FOUND, "FILE_MISSING", "文件不存在");
+        try {
+            Files.deleteIfExists(path);
+        } catch (IOException ex) {
+            throw new BusinessException(HttpStatus.INTERNAL_SERVER_ERROR, "FILE_DELETE_FAILED", "文件删除失败");
         }
-
-        Resource resource = new FileSystemResource(path);
-        HttpHeaders headers = new HttpHeaders();
-        headers.setContentDisposition(ContentDisposition.attachment()
-            .filename(storedFile.getOriginalFilename(), StandardCharsets.UTF_8)
-            .build());
-        headers.setContentType(MediaType.parseMediaType(storedFile.getContentType()));
-        headers.setContentLength(storedFile.getFileSize());
-
-        return new ResponseEntity<>(resource, headers, HttpStatus.OK);
+        storedFileMapper.deleteById(id);
     }
 
     private StoredFileListItemResponse toListItem(StoredFile storedFile) {
@@ -104,14 +92,17 @@ public class StoredFileService {
             storedFile.getExtension(),
             storedFile.getContentType(),
             storedFile.getFileSize(),
-            downloadUrl(storedFile.getId()),
+            downloadUrl(storedFile.getStorageKey()),
             storedFile.getUploadedBy(),
             storedFile.getUploadedAt()
         );
     }
 
-    private String downloadUrl(Long id) {
-        return "/api/files/" + id + "/download";
+    private String downloadUrl(String storageKey) {
+        if (storageKey != null && storageKey.startsWith("files/")) {
+            storageKey = storageKey.substring("files/".length());
+        }
+        return "/f/" + storageKey;
     }
 
     private void requireFile(MultipartFile file) {

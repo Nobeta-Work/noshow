@@ -91,7 +91,7 @@ defineEmits<{
 
           <label class="grid gap-2">
             <span class="text-sm font-medium text-gray-700 dark:text-gray-200">主链接地址</span>
-            <input v-model="form.mainExternalUrl" type="text" class="surface-input" placeholder="/api/files/2/download 或 https://..." />
+            <input v-model="form.mainExternalUrl" type="text" class="surface-input" placeholder="/f/2026/04/07/xxx.apk 或 https://..." />
             <span v-if="fieldErrors?.mainExternalUrl" class="text-xs text-rose-500">{{ fieldErrors.mainExternalUrl }}</span>
           </label>
         </div>

@@ -14,4 +14,8 @@ public interface GalleryImageMapper {
     GalleryImage findById(@Param("id") Long id);
 
     int insert(GalleryImage galleryImage);
+
+    int deleteById(@Param("id") Long id);
+
+    int updateDisplayName(@Param("id") Long id, @Param("displayName") String displayName);
 }

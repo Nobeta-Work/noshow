@@ -53,4 +53,15 @@
             #{uploadedBy}
         )
     </insert>
+
+    <delete id="deleteById">
+        DELETE FROM gallery_image
+        WHERE id = #{id}
+    </delete>
+
+    <update id="updateDisplayName">
+        UPDATE gallery_image
+        SET display_name = #{displayName}
+        WHERE id = #{id}
+    </update>
 </mapper>

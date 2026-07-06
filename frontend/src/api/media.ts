@@ -39,3 +39,18 @@ export async function uploadAdminImage(file: File, width?: number | null, height
     body: formData,
   })
 }
+
+export function deleteAdminImage(id: number) {
+  return request<void>(`/api/admin/images/${id}`, { method: 'DELETE' })
+}
+
+export function updateImageDisplayName(id: number, displayName: string) {
+  return request<void>(`/api/admin/images/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ displayName }),
+  })
+}
+
+export function deleteAdminFile(id: number) {
+  return request<void>(`/api/admin/files/${id}`, { method: 'DELETE' })
+}

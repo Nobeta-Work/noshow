@@ -6,7 +6,9 @@ import online.faramita.backend.media.dto.StoredFileListItemResponse;
 import online.faramita.backend.media.dto.StoredFileUploadResponse;
 import online.faramita.backend.media.service.StoredFileService;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -36,5 +38,11 @@ public class AdminStoredFileController {
         @AuthenticationPrincipal AdminUserPrincipal principal
     ) {
         return ApiResponse.success("文件上传成功", storedFileService.upload(file, principal));
+    }
+
+    @DeleteMapping("/{id}")
+    public ApiResponse<Void> delete(@PathVariable Long id) {
+        storedFileService.deleteById(id);
+        return ApiResponse.success("文件已删除", null);
     }
 }

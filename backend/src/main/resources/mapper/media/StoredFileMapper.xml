@@ -47,4 +47,9 @@
             #{uploadedBy}
         )
     </insert>
+
+    <delete id="deleteById">
+        DELETE FROM stored_file
+        WHERE id = #{id}
+    </delete>
 </mapper>
