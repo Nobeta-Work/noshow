@@ -24,29 +24,29 @@ pnpm-debug.log*
 lerna-debug.log*
 
 # Frontend
-/faramita/node_modules/
-/faramita/dist/
-/faramita/dist-ssr/
-/faramita/coverage/
-/faramita/*.tsbuildinfo
-/faramita/.eslintcache
-/faramita/.npm-cache/
-/faramita/.env.development
-/faramita/.env.production
-/faramita/cypress/videos/
-/faramita/cypress/screenshots/
-/faramita/__screenshots__/
+/frontend/node_modules/
+/frontend/dist/
+/frontend/dist-ssr/
+/frontend/coverage/
+/frontend/*.tsbuildinfo
+/frontend/.eslintcache
+/frontend/.npm-cache/
+/frontend/.env.development
+/frontend/.env.production
+/frontend/cypress/videos/
+/frontend/cypress/screenshots/
+/frontend/__screenshots__/
 
 # Backend
-/faramita-backend/target/
-/faramita-backend/.idea/
-/faramita-backend/.vscode/
-/faramita-backend/.mvn/wrapper/maven-wrapper.jar
-/faramita-backend/src/main/resources/application-dev.yml
-/faramita-backend/src/main/resources/application-prod.yml
-/faramita-backend/app.out.log
-/faramita-backend/app.err.log
-/faramita-backend/cp.txt
+/backend/target/
+/backend/.idea/
+/backend/.vscode/
+/backend/.mvn/wrapper/maven-wrapper.jar
+/backend/src/main/resources/application-dev.yml
+/backend/src/main/resources/application-prod.yml
+/backend/app.out.log
+/backend/app.err.log
+/backend/cp.txt
 
 # Generic dependency folders
 node_modules/
