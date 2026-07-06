@@ -5,6 +5,7 @@ import { ApiError } from '@/types/api'
 import type { GalleryImageListItem } from '@/types/media'
 import { deleteAdminImage, getAdminImages, updateImageDisplayName, uploadAdminImage } from '@/api/media'
 import { convertImageToWebp } from '@/utils/webp'
+import Lightbox from '@/components/Lightbox.vue'
 
 const STORAGE_KEY = 'faramita-webp-enabled'
 
@@ -17,6 +18,7 @@ const deletingId = ref<number | null>(null)
 const editingId = ref<number | null>(null)
 const editingName = ref('')
 const editInput = ref<HTMLInputElement | null>(null)
+const lightboxIndex = ref<number | null>(null)
 
 const useWebp = ref(getSavedWebp())
 
@@ -154,6 +156,10 @@ function onEditKeydown(event: KeyboardEvent, image: GalleryImageListItem) {
   }
 }
 
+function openLightbox(index: number) {
+  lightboxIndex.value = index
+}
+
 onMounted(loadImages)
 </script>
 
@@ -161,10 +167,8 @@ onMounted(loadImages)
   <section class="max-w-7xl mx-auto px-6 py-10">
     <div class="flex flex-col gap-6 md:flex-row md:items-end md:justify-between mb-8">
       <div>
-        <p class="text-xs uppercase tracking-[0.3em] text-subtle mb-3">Image Manager</p>
         <h1 class="font-heading text-3xl text-gray-900 dark:text-white mb-3">图片管理</h1>
         <p class="text-sm text-muted">
-          上传时
           <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
             <span class="relative">
               <input type="checkbox" class="peer sr-only" :checked="useWebp" @change="toggleWebp" />
@@ -173,7 +177,6 @@ onMounted(loadImages)
             </span>
             <span :class="useWebp ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted'">自动转 WebP</span>
           </label>
-          ，最终保存到后端。
         </p>
       </div>
 
@@ -193,43 +196,68 @@ onMounted(loadImages)
     <p v-if="uploading" class="mb-6 rounded-2xl bg-emerald-500/10 px-4 py-3 text-sm text-emerald-600 dark:text-emerald-400">正在上传...</p>
     <p v-if="errorMessage" class="mb-6 rounded-2xl bg-rose-500/10 px-4 py-3 text-sm text-rose-500">{{ errorMessage }}</p>
 
-    <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-      <article v-if="loading" class="col-span-full text-sm text-muted">正在加载图片...</article>
-      <article v-else-if="images.length === 0" class="col-span-full rounded-3xl border border-dashed border-black/10 dark:border-white/10 p-10 text-center text-sm text-muted">
-        暂无图片
-      </article>
-      <article v-else v-for="image in images" :key="image.id" class="group relative overflow-hidden rounded-3xl border border-black/5 dark:border-white/10 bg-white/70 dark:bg-[#0f141b]/70 shadow-sm">
-        <img :src="image.downloadUrl" :alt="image.displayName" class="aspect-square w-full object-cover" loading="lazy" />
-        <div class="space-y-2 p-4">
-          <div v-if="editingId === image.id" class="flex items-center gap-2">
+    <div v-if="loading" class="text-sm text-muted">正在加载图片...</div>
+    <div v-else-if="images.length === 0" class="rounded-3xl border border-dashed border-black/10 dark:border-white/10 p-10 text-center text-sm text-muted">
+      暂无图片
+    </div>
+
+    <div v-else class="columns-2 md:columns-3 lg:columns-4 gap-4 space-y-4">
+      <article
+        v-for="(image, index) in images"
+        :key="image.id"
+        class="group relative break-inside-avoid overflow-hidden rounded-2xl"
+      >
+        <img
+          :src="image.downloadUrl"
+          :alt="image.displayName"
+          class="w-full block rounded-2xl cursor-pointer"
+          loading="lazy"
+          @click="openLightbox(index)"
+        />
+
+        <!-- Hover overlay -->
+        <div class="absolute inset-0 rounded-2xl bg-gradient-to-t from-black/70 via-black/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-4">
+          <div v-if="editingId === image.id" class="flex items-center gap-2 mb-1">
             <input
               ref="editInput"
               v-model="editingName"
-              class="w-full rounded-xl border border-black/10 dark:border-white/10 bg-transparent px-3 py-1.5 text-sm text-gray-900 dark:text-white outline-none focus:border-emerald-500"
+              class="w-full rounded-lg bg-white/20 px-2.5 py-1 text-sm text-white placeholder:text-white/50 outline-none backdrop-blur-sm"
               @keydown="onEditKeydown($event, image)"
+              @click.stop
             />
-            <button class="shrink-0 rounded-xl bg-emerald-500 px-2.5 py-1 text-xs text-white" @click="saveEdit(image)">保存</button>
-            <button class="shrink-0 rounded-xl bg-black/5 dark:bg-white/10 px-2.5 py-1 text-xs text-muted" @click="cancelEdit">取消</button>
+            <button class="shrink-0 rounded-lg bg-emerald-500 px-2 py-1 text-xs text-white" @click.stop="saveEdit(image)">保存</button>
+            <button class="shrink-0 rounded-lg bg-white/20 px-2 py-1 text-xs text-white/80" @click.stop="cancelEdit">取消</button>
           </div>
-          <h2 v-else class="text-sm font-medium text-gray-900 dark:text-white truncate flex items-center gap-1">
-            {{ image.displayName }}
-            <button class="opacity-0 group-hover:opacity-100 transition-opacity shrink-0 text-muted hover:text-gray-700 dark:hover:text-white" @click="startEdit(image)">
-              <Pencil class="w-3.5 h-3.5" />
-            </button>
-          </h2>
-          <p class="text-xs text-muted truncate">{{ image.originalFilename }}</p>
-          <p class="text-xs text-muted">
-            {{ image.width ?? '-' }} × {{ image.height ?? '-' }} · {{ Math.round(image.fileSize / 1024) }} KB
+          <template v-else>
+            <p class="text-sm font-medium text-white truncate flex items-center gap-1">
+              {{ image.displayName }}
+              <button class="shrink-0 text-white/60 hover:text-white" @click.stop="startEdit(image)">
+                <Pencil class="w-3 h-3" />
+              </button>
+            </p>
+          </template>
+          <p class="text-xs text-white/50">
+            {{ image.width ?? '-' }} × {{ image.height ?? '-' }}
+            · {{ Math.round(image.fileSize / 1024) }} KB
           </p>
         </div>
+
+        <!-- Delete button -->
         <button
           class="absolute top-3 right-3 rounded-xl bg-rose-500/90 p-2 text-white opacity-0 group-hover:opacity-100 transition-opacity hover:bg-rose-600 disabled:opacity-50"
           :disabled="deletingId === image.id"
-          @click="handleDelete(image.id)"
+          @click.stop="handleDelete(image.id)"
         >
           <Trash2 class="w-4 h-4" />
         </button>
       </article>
     </div>
+
+    <Lightbox
+      v-if="lightboxIndex !== null && images[lightboxIndex]"
+      :images="images"
+      :initial-index="lightboxIndex"
+      @close="lightboxIndex = null"
+    />
   </section>
 </template>

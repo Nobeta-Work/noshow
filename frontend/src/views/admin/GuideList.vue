@@ -41,9 +41,7 @@ onMounted(loadGuides)
   <section class="max-w-7xl mx-auto px-6 py-10">
     <div class="flex flex-col gap-6 md:flex-row md:items-end md:justify-between mb-8">
       <div>
-        <p class="text-xs uppercase tracking-[0.3em] text-subtle mb-3">Guide Dashboard</p>
-        <h1 class="font-heading text-3xl text-gray-900 mb-3">GUIDE 管理</h1>
-        <p class="text-sm text-muted">这里展示全部 GUIDE，包括草稿和已发布内容。</p>
+        <h1 class="font-heading text-3xl text-gray-900 dark:text-white">GUIDE 管理</h1>
       </div>
 
       <div class="flex flex-wrap gap-3">

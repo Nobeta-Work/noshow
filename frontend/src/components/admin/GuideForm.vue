@@ -5,7 +5,6 @@ const form = defineModel<GuideFormModel>({ required: true })
 
 defineProps<{
   title: string
-  description: string
   submitLabel: string
   submitting?: boolean
   fieldErrors?: Record<string, string>
@@ -19,9 +18,7 @@ defineEmits<{
 <template>
   <section class="max-w-5xl mx-auto px-6 py-10">
     <div class="mb-8">
-      <p class="text-xs uppercase tracking-[0.3em] text-subtle mb-3">Guide Editor</p>
-      <h1 class="font-heading text-3xl text-gray-900 dark:text-white mb-3">{{ title }}</h1>
-      <p class="text-sm text-muted">{{ description }}</p>
+      <h1 class="font-heading text-3xl text-gray-900 dark:text-white">{{ title }}</h1>
     </div>
 
     <form class="grid gap-8" @submit.prevent="$emit('submit')">

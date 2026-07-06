@@ -32,9 +32,7 @@ async function handleSubmit() {
 <template>
   <section class="min-h-[calc(100vh-81px)] flex items-center justify-center px-6 py-12">
     <div class="surface-panel w-full max-w-md rounded-[2rem] p-8 md:p-10 shadow-[0_24px_80px_-24px_rgba(0,0,0,0.18)]">
-      <p class="text-xs uppercase tracking-[0.3em] text-subtle mb-4">Admin Access</p>
-      <h1 class="font-heading text-3xl text-gray-900 dark:text-white mb-3">管理员登录</h1>
-      <p class="text-sm text-muted mb-8">使用管理员账号登录后，即可创建和维护 GUIDE 项目。</p>
+      <h1 class="font-heading text-3xl text-gray-900 dark:text-white mb-8">管理员登录</h1>
 
       <form class="grid gap-5" @submit.prevent="handleSubmit">
         <label class="grid gap-2">

@@ -43,7 +43,6 @@ async function handleSubmit() {
     <GuideForm
       v-model="form"
       title="新建 GUIDE"
-      description="填写基础信息后即可创建新的 GUIDE 项目。"
       submit-label="创建 GUIDE"
       :submitting="submitting"
       :field-errors="fieldErrors"

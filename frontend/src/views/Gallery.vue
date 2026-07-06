@@ -1,15 +1,15 @@
-﻿<script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+<script setup lang="ts">
+import { onMounted, ref } from 'vue'
 import { RefreshCw } from 'lucide-vue-next'
 import { ApiError } from '@/types/api'
 import type { GalleryImageListItem } from '@/types/media'
 import { getPublicGalleryImages } from '@/api/media'
+import Lightbox from '@/components/Lightbox.vue'
 
 const images = ref<GalleryImageListItem[]>([])
 const loading = ref(false)
 const errorMessage = ref('')
-
-const sortedImages = computed(() => images.value.slice().sort((a, b) => b.id - a.id))
+const lightboxIndex = ref<number | null>(null)
 
 async function loadImages() {
   loading.value = true
@@ -24,6 +24,10 @@ async function loadImages() {
   }
 }
 
+function openLightbox(index: number) {
+  lightboxIndex.value = index
+}
+
 onMounted(loadImages)
 </script>
 
@@ -31,9 +35,7 @@ onMounted(loadImages)
   <section class="max-w-7xl mx-auto px-6 py-10">
     <div class="flex flex-col gap-6 md:flex-row md:items-end md:justify-between mb-8">
       <div>
-        <p class="text-xs uppercase tracking-[0.3em] text-subtle mb-3">Gallery</p>
-        <h1 class="font-heading text-3xl text-gray-900 dark:text-white mb-3">彼岸画廊</h1>
-        <p class="text-sm text-muted">展示所有已上传图片，文件路径统一由 `/i/...` 提供。</p>
+        <h1 class="font-heading text-3xl text-gray-900 dark:text-white">彼岸画廊</h1>
       </div>
 
       <button type="button" class="surface-button-secondary gap-2 px-5 py-3" @click="loadImages">
@@ -48,27 +50,39 @@ onMounted(loadImages)
 
     <div v-if="loading" class="text-sm text-muted">正在加载图片...</div>
 
-    <div v-else-if="sortedImages.length === 0" class="rounded-3xl border border-dashed border-black/10 dark:border-white/10 p-10 text-center text-sm text-muted">
+    <div v-else-if="images.length === 0" class="rounded-3xl border border-dashed border-black/10 dark:border-white/10 p-10 text-center text-sm text-muted">
       暂无图片
     </div>
 
-    <div v-else class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+    <div v-else class="columns-2 md:columns-3 lg:columns-4 gap-4 space-y-4">
       <article
-        v-for="image in sortedImages"
+        v-for="(image, index) in images"
         :key="image.id"
-        class="overflow-hidden rounded-3xl border border-black/5 dark:border-white/10 bg-white/70 dark:bg-[#0f141b]/70 shadow-sm"
+        class="group relative break-inside-avoid overflow-hidden rounded-2xl cursor-pointer"
+        @click="openLightbox(index)"
       >
-        <a :href="image.downloadUrl" target="_blank" rel="noopener noreferrer" class="block">
-          <img :src="image.downloadUrl" :alt="image.displayName" class="aspect-square w-full object-cover" loading="lazy" />
-        </a>
-        <div class="space-y-2 p-4">
-          <h2 class="text-sm font-medium text-gray-900 dark:text-white truncate">{{ image.displayName }}</h2>
-          <p class="text-xs text-muted truncate">{{ image.originalFilename }}</p>
-          <p class="text-xs text-muted">
-            {{ image.width ?? '-' }} × {{ image.height ?? '-' }} · {{ Math.round(image.fileSize / 1024) }} KB
+        <img
+          :src="image.downloadUrl"
+          :alt="image.displayName"
+          class="w-full block rounded-2xl"
+          loading="lazy"
+        />
+
+        <div class="absolute inset-0 rounded-2xl bg-gradient-to-t from-black/70 via-black/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-4">
+          <p class="text-sm font-medium text-white truncate">{{ image.displayName }}</p>
+          <p class="text-xs text-white/60">
+            {{ image.width ?? '-' }} × {{ image.height ?? '-' }}
+            · {{ Math.round(image.fileSize / 1024) }} KB
           </p>
         </div>
       </article>
     </div>
+
+    <Lightbox
+      v-if="lightboxIndex !== null && images[lightboxIndex]"
+      :images="images"
+      :initial-index="lightboxIndex"
+      @close="lightboxIndex = null"
+    />
   </section>
 </template>

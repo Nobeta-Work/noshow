@@ -94,15 +94,13 @@ watch(currentSlug, () => {
     </template>
 
     <template v-else-if="project">
-      <div class="relative mb-14">
-        <div class="md:pr-56">
+      <div class="md:flex md:gap-16">
+          <div class="flex-1">
           <header class="mb-10">
-            <p class="text-xs font-sans font-medium tracking-widest uppercase text-subtle mb-3">
-              {{ project.subtitle }}
-            </p>
-            <h2 class="font-serif text-3xl md:text-4xl text-gray-900 dark:text-gray-100 mb-4">
+            <h2 class="font-serif text-3xl md:text-4xl text-gray-900 dark:text-gray-100 mb-2">
               {{ project.title }}
             </h2>
+            <p class="text-sm text-muted mb-4">{{ project.subtitle }}</p>
             <p class="text-sm md:text-base text-muted leading-relaxed">
               {{ project.description }}
             </p>
@@ -129,16 +127,16 @@ watch(currentSlug, () => {
               {{ secondaryLinkLabel }}
             </a>
           </div>
-        </div>
+          </div>
 
-        <div v-if="project.logoUrl" class="absolute top-0 right-0 hidden md:flex items-center h-full">
-          <img
-            :src="project.logoUrl"
-            :alt="`${project.title} Logo`"
-            class="w-44 h-44 lg:w-52 lg:h-52 rounded-3xl object-cover border border-gray-200 dark:border-white/10 shadow-2xl transition-transform duration-500 hover:scale-105"
-          />
+          <div v-if="project.logoUrl" class="shrink-0 mt-8 md:mt-0">
+            <img
+              :src="project.logoUrl"
+              :alt="`${project.title} Logo`"
+              class="w-44 h-44 lg:w-52 lg:h-52 rounded-3xl object-cover border border-gray-200 dark:border-white/10 shadow-2xl transition-transform duration-500 hover:scale-105"
+            />
+          </div>
         </div>
-      </div>
 
       <article class="border-t border-gray-100 dark:border-white/5 pt-12">
         <h3 class="font-serif text-2xl text-gray-900 dark:text-gray-100 mb-6">项目介绍</h3>

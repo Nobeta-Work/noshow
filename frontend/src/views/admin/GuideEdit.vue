@@ -82,7 +82,6 @@ onMounted(loadGuide)
     <GuideForm
       v-model="form"
       title="编辑 GUIDE"
-      description="修改字段后保存，即可同步更新公开站点读取到的内容。"
       submit-label="保存修改"
       :submitting="submitting"
       :field-errors="fieldErrors"
