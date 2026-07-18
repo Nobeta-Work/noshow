@@ -7,6 +7,8 @@ import online.faramita.backend.media.dto.StoredFileListItemResponse;
 import online.faramita.backend.media.dto.StoredFileUploadResponse;
 import online.faramita.backend.media.mapper.StoredFileMapper;
 import online.faramita.backend.media.model.StoredFile;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -21,6 +23,8 @@ import java.util.Locale;
 
 @Service
 public class StoredFileService {
+
+    private static final Logger log = LoggerFactory.getLogger(StoredFileService.class);
 
     private final StoredFileMapper storedFileMapper;
     private final MediaStorageService mediaStorageService;
@@ -37,9 +41,12 @@ public class StoredFileService {
     }
 
     public List<StoredFileListItemResponse> list() {
-        return storedFileMapper.findAll().stream()
+        log.debug("Fetching all stored files");
+        List<StoredFileListItemResponse> result = storedFileMapper.findAll().stream()
             .map(this::toListItem)
             .toList();
+        log.debug("Found {} stored files", result.size());
+        return result;
     }
 
     public StoredFileUploadResponse upload(MultipartFile multipartFile, AdminUserPrincipal principal) {
@@ -48,10 +55,14 @@ public class StoredFileService {
 
         String originalFilename = StringUtils.cleanPath(multipartFile.getOriginalFilename() == null ? "" : multipartFile.getOriginalFilename());
         String extension = extractExtension(originalFilename);
+        log.info("Uploading file: originalFilename={}, extension={}, size={}, contentType={}, uploadedBy={}",
+            originalFilename, extension, multipartFile.getSize(), multipartFile.getContentType(), principal.getId());
+
         validateExtension(extension, uploadProperties.getFileAllowedExtensions(), "FILE_EXTENSION_NOT_ALLOWED");
         validateSize(multipartFile.getSize(), uploadProperties.getFileMaxFileSizeMb(), "FILE_TOO_LARGE");
 
         MediaStorageService.StoredObject storedObject = mediaStorageService.save(multipartFile, "files", extension);
+        log.info("File saved to disk: storageKey={}, path={}", storedObject.storageKey(), storedObject.path());
 
         StoredFile storedFile = new StoredFile();
         storedFile.setOriginalFilename(originalFilename);
@@ -62,6 +73,7 @@ public class StoredFileService {
         storedFile.setUploadedBy(principal.getId());
 
         storedFileMapper.insert(storedFile);
+        log.info("File record inserted: id={}, storageKey={}", storedFile.getId(), storedFile.getStorageKey());
 
         return new StoredFileUploadResponse(storedFile.getId(), downloadUrl(storedFile.getStorageKey()));
     }
@@ -75,14 +87,18 @@ public class StoredFileService {
     }
 
     public void deleteById(Long id) {
+        log.info("Deleting file: id={}", id);
         StoredFile storedFile = requireById(id);
         Path path = mediaStorageService.resolve(storedFile.getStorageKey());
         try {
-            Files.deleteIfExists(path);
+            boolean deleted = Files.deleteIfExists(path);
+            log.info("File deleted from disk: path={}, deleted={}", path, deleted);
         } catch (IOException ex) {
+            log.error("Failed to delete file: path={}, error={}", path, ex.getMessage(), ex);
             throw new BusinessException(HttpStatus.INTERNAL_SERVER_ERROR, "FILE_DELETE_FAILED", "文件删除失败");
         }
         storedFileMapper.deleteById(id);
+        log.info("File record deleted: id={}", id);
     }
 
     private StoredFileListItemResponse toListItem(StoredFile storedFile) {

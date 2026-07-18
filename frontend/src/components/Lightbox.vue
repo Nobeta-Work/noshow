@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { ChevronLeft, ChevronRight, X } from 'lucide-vue-next'
 import type { GalleryImageListItem } from '@/types/media'
 
@@ -54,7 +54,7 @@ onUnmounted(() => {
   document.body.style.overflow = ''
 })
 
-const image = $computed(() => props.images[currentIndex.value])
+const image = computed(() => props.images[currentIndex.value])
 </script>
 
 <template>
@@ -81,6 +81,7 @@ const image = $computed(() => props.images[currentIndex.value])
       </button>
 
       <div class="max-w-[90vw] max-h-[85vh] flex flex-col items-center gap-4">
+        <template v-if="image">
         <img
           :src="image.downloadUrl"
           :alt="image.displayName"
@@ -94,6 +95,7 @@ const image = $computed(() => props.images[currentIndex.value])
             · {{ Math.round(image.fileSize / 1024) }} KB
           </p>
         </div>
+        </template>
       </div>
 
       <div class="absolute bottom-6 left-0 right-0 text-center text-white/30 text-xs">

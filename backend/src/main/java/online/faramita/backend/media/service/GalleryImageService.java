@@ -7,6 +7,8 @@ import online.faramita.backend.media.dto.GalleryImageListItemResponse;
 import online.faramita.backend.media.dto.GalleryImageUploadResponse;
 import online.faramita.backend.media.mapper.GalleryImageMapper;
 import online.faramita.backend.media.model.GalleryImage;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Service;
@@ -21,6 +23,8 @@ import java.util.Locale;
 
 @Service
 public class GalleryImageService {
+
+    private static final Logger log = LoggerFactory.getLogger(GalleryImageService.class);
 
     private final GalleryImageMapper galleryImageMapper;
     private final MediaStorageService mediaStorageService;
@@ -37,9 +41,12 @@ public class GalleryImageService {
     }
 
     public List<GalleryImageListItemResponse> list() {
-        return galleryImageMapper.findAll().stream()
+        log.debug("Fetching all gallery images");
+        List<GalleryImageListItemResponse> result = galleryImageMapper.findAll().stream()
             .map(this::toListItem)
             .toList();
+        log.debug("Found {} gallery images", result.size());
+        return result;
     }
 
     public GalleryImageUploadResponse upload(
@@ -53,10 +60,14 @@ public class GalleryImageService {
 
         String originalFilename = StringUtils.cleanPath(multipartFile.getOriginalFilename() == null ? "" : multipartFile.getOriginalFilename());
         String extension = extractExtension(originalFilename);
+        log.info("Uploading image: originalFilename={}, extension={}, size={}, contentType={}, uploadedBy={}",
+            originalFilename, extension, multipartFile.getSize(), multipartFile.getContentType(), principal.getId());
+
         validateExtension(extension, uploadProperties.getImageAllowedExtensions(), "IMAGE_EXTENSION_NOT_ALLOWED");
         validateSize(multipartFile.getSize(), uploadProperties.getImageMaxFileSizeMb(), "IMAGE_TOO_LARGE");
 
         MediaStorageService.StoredObject storedObject = mediaStorageService.save(multipartFile, "gallery", extension);
+        log.info("Image saved to disk: storageKey={}, path={}", storedObject.storageKey(), storedObject.path());
 
         GalleryImage galleryImage = new GalleryImage();
         galleryImage.setOriginalFilename(originalFilename);
@@ -69,6 +80,8 @@ public class GalleryImageService {
         galleryImage.setUploadedBy(principal.getId());
 
         galleryImageMapper.insert(galleryImage);
+        log.info("Image record inserted: id={}, storageKey={}", galleryImage.getId(), galleryImage.getStorageKey());
+
         return new GalleryImageUploadResponse(galleryImage.getId(), downloadUrl(galleryImage));
     }
 
@@ -81,22 +94,28 @@ public class GalleryImageService {
     }
 
     public void deleteById(Long id) {
+        log.info("Deleting image: id={}", id);
         GalleryImage galleryImage = requireById(id);
         Path path = mediaStorageService.resolve(galleryImage.getStorageKey());
         try {
-            Files.deleteIfExists(path);
+            boolean deleted = Files.deleteIfExists(path);
+            log.info("Image file deleted: path={}, deleted={}", path, deleted);
         } catch (IOException ex) {
+            log.error("Failed to delete image file: path={}, error={}", path, ex.getMessage(), ex);
             throw new BusinessException(HttpStatus.INTERNAL_SERVER_ERROR, "IMAGE_DELETE_FAILED", "图片文件删除失败");
         }
         galleryImageMapper.deleteById(id);
+        log.info("Image record deleted: id={}", id);
     }
 
     public void updateDisplayName(Long id, String displayName) {
+        log.info("Updating image displayName: id={}, displayName={}", id, displayName);
         if (displayName == null || displayName.isBlank()) {
             throw new BusinessException(HttpStatus.BAD_REQUEST, "DISPLAY_NAME_REQUIRED", "展示名不能为空");
         }
         requireById(id);
         galleryImageMapper.updateDisplayName(id, displayName.trim());
+        log.info("Image displayName updated: id={}", id);
     }
 
     private GalleryImageListItemResponse toListItem(GalleryImage galleryImage) {
