@@ -5,6 +5,8 @@ import online.faramita.backend.common.response.ApiResponse;
 import online.faramita.backend.media.dto.StoredFileListItemResponse;
 import online.faramita.backend.media.dto.StoredFileUploadResponse;
 import online.faramita.backend.media.service.StoredFileService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,6 +23,7 @@ import java.util.List;
 @RequestMapping("/api/admin/files")
 public class AdminStoredFileController {
 
+    private static final Logger log = LoggerFactory.getLogger(AdminStoredFileController.class);
     private final StoredFileService storedFileService;
 
     public AdminStoredFileController(StoredFileService storedFileService) {
@@ -29,6 +32,7 @@ public class AdminStoredFileController {
 
     @GetMapping
     public ApiResponse<List<StoredFileListItemResponse>> list() {
+        log.debug("GET /api/admin/files");
         return ApiResponse.success(storedFileService.list());
     }
 
@@ -37,11 +41,13 @@ public class AdminStoredFileController {
         @RequestParam("file") MultipartFile file,
         @AuthenticationPrincipal AdminUserPrincipal principal
     ) {
+        log.info("POST /api/admin/files: filename={}, size={}", file.getOriginalFilename(), file.getSize());
         return ApiResponse.success("文件上传成功", storedFileService.upload(file, principal));
     }
 
     @DeleteMapping("/{id}")
     public ApiResponse<Void> delete(@PathVariable Long id) {
+        log.info("DELETE /api/admin/files/{}", id);
         storedFileService.deleteById(id);
         return ApiResponse.success("文件已删除", null);
     }

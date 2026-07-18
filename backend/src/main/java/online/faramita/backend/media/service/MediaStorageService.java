@@ -2,6 +2,8 @@ package online.faramita.backend.media.service;
 
 import online.faramita.backend.common.exception.BusinessException;
 import online.faramita.backend.config.StorageProperties;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
@@ -19,6 +21,7 @@ import java.util.UUID;
 @Service
 public class MediaStorageService {
 
+    private static final Logger log = LoggerFactory.getLogger(MediaStorageService.class);
     private static final DateTimeFormatter DATE_PATH_FORMAT = DateTimeFormatter.ofPattern("yyyy/MM/dd", Locale.ROOT);
 
     private final Path rootPath;
@@ -28,6 +31,7 @@ public class MediaStorageService {
             throw new IllegalStateException("app.storage.root-path is required");
         }
         this.rootPath = Paths.get(storageProperties.getRootPath()).toAbsolutePath().normalize();
+        log.info("Media storage root path: {}", this.rootPath);
     }
 
     public StoredObject save(MultipartFile file, String prefix, String extension) {
@@ -38,12 +42,15 @@ public class MediaStorageService {
         String storageKey = normalizedPrefix + "/" + datePath + "/" + fileName;
 
         Path targetPath = resolve(storageKey);
+        log.debug("Saving file: prefix={}, storageKey={}, targetPath={}", prefix, storageKey, targetPath);
         try {
             Files.createDirectories(targetPath.getParent());
             try (InputStream inputStream = file.getInputStream()) {
                 Files.copy(inputStream, targetPath);
             }
+            log.debug("File saved: storageKey={}, size={}", storageKey, file.getSize());
         } catch (IOException ex) {
+            log.error("Failed to save file: storageKey={}, error={}", storageKey, ex.getMessage(), ex);
             throw new BusinessException(HttpStatus.INTERNAL_SERVER_ERROR, "STORAGE_WRITE_FAILED", "文件保存失败");
         }
 
