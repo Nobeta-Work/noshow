@@ -24,7 +24,7 @@ async function handleLogout() {
         <div class="flex items-center gap-6 md:gap-8">
           <RouterLink to="/" class="group cursor-pointer block">
             <h1 class="text-xl md:text-2xl font-heading font-medium tracking-wide flex items-center gap-2">
-              <span class="text-gray-900 dark:text-white smooth-transition">Faramita</span>
+              <span class="text-gray-900 dark:text-white smooth-transition">Nobeta</span>
               <span class="text-gray-300 dark:text-white/40 text-lg md:text-xl font-light pb-1 smooth-transition">|</span>
               <span class="text-gray-500 dark:text-gray-300 text-base md:text-lg smooth-transition font-sans font-light tracking-widest">彼岸</span>
             </h1>

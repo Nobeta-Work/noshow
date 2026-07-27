@@ -1,4 +1,4 @@
-# Faramita 项目安装指南
+# Nobeta Portal 前端安装指南
 
 ## 前置要求
 

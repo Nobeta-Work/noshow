@@ -1,12 +1,12 @@
-# Faramita
+# Nobeta Portal
 
-Faramita 是一个可扩展的导航网站与内容引导站项目。
+Nobeta Portal 是 Nobeta 的个人门户网站：用一个可维护的入口集中展示作品、实验、随笔、画廊与外部链接。
 
-它的目标不是只做一个“静态首页”，而是逐步演进成一个可以由管理员远程维护、可持续扩展 GUIDE 内容、也适合二次开发和开源协作的站点系统。
+首页以动态海图为核心视觉：线条山体横跨海面及倒影，小船沿分页航线移动，左右两侧的 GUIDE 卡片由后台内容自动生成。它不是通用导航模板，而是 Nobeta 的长期个人索引。
 
 当前仓库已经包含：
 
-- 一个 Vue 3 + Vite 前端站点
+- 一个 Vue 3 + Vite 个人门户前端
 - 一个 Spring Boot + MyBatis 后端服务
 - GUIDE 内容的公开展示能力
 - 管理员后台登录与 GUIDE 创建/编辑能力
@@ -16,19 +16,18 @@ Faramita 是一个可扩展的导航网站与内容引导站项目。
 
 ## 1. 这是什么项目
 
-你可以把 Faramita 理解为：
+你可以把 Nobeta Portal 理解为：
 
-1. 一个有风格的导航首页
-2. 一个 GUIDE 内容展示网站
-3. 一个轻量后台管理系统
+1. Nobeta 的个人主页与作品入口
+2. 一个可持续扩展的 GUIDE 内容站
+3. 一个自用的画廊与轻量后台
 
 它适合用来做：
 
-- 项目导航首页
-- 产品矩阵入口页
-- 项目文档引导站
-- 社区 / 世界观 / 工具集合的统一入口
-- 个人或团队的可维护导航网站
+- 个人作品与项目索引
+- 实验记录、笔记和外部链接入口
+- 自用画廊
+- 可由管理后台维护的 GUIDE 内容
 
 ---
 
@@ -36,10 +35,12 @@ Faramita 是一个可扩展的导航网站与内容引导站项目。
 
 ### 公开站点
 
-- 首页导航展示
+- 黑色海图式个人门户首页
+- GUIDE 卡片按视口尺寸自动分页，桌面端默认每页 6 项
+- 滚轮、`D`、右方向键、下方向键和右键切换下一页
+- 小船位置与旗帜页码跟随分页状态
 - GUIDE 详情页展示
-- 暗色 / 亮色主题切换
-- 首页实验性 Tarot 交互模式
+- 个人画廊展示
 
 ### 管理后台
 
@@ -81,16 +82,16 @@ Faramita 是一个可扩展的导航网站与内容引导站项目。
 ## 4. 仓库结构
 
 ```text
-Faramita/
-  faramita/                  # 前端站点
-  faramita-backend/          # 后端服务
+Noshow/
+  frontend/                  # Nobeta Portal 前端
+  backend/                   # 内容与管理接口
   docs/                      # 当前版本文档（默认不纳入 Git 提交）
 ```
 
 更细一点：
 
 ```text
-faramita/
+frontend/
   src/
     api/                     # 前端 API 封装
     components/              # 前端组件
@@ -100,7 +101,7 @@ faramita/
     types/                   # 前端类型定义
     views/                   # 页面
 
-faramita-backend/
+backend/
   sql/                       # 数据库初始化脚本
   src/main/java/             # 后端源码
   src/main/resources/        # mapper 与配置模板
@@ -143,7 +144,7 @@ faramita-backend/
 
 ```powershell
 git clone <your-repo-url>
-cd Faramita
+cd Noshow
 ```
 
 ### 第二步：准备前端配置
@@ -151,8 +152,8 @@ cd Faramita
 复制示例配置：
 
 ```powershell
-Copy-Item .\faramita\.env.development.example .\faramita\.env.development
-Copy-Item .\faramita\.env.production.example .\faramita\.env.production
+Copy-Item .\frontend\.env.development.example .\frontend\.env.development
+Copy-Item .\frontend\.env.production.example .\frontend\.env.production
 ```
 
 默认前端开发环境使用同源 `/api`，一般不需要额外修改。
@@ -162,8 +163,8 @@ Copy-Item .\faramita\.env.production.example .\faramita\.env.production
 复制示例配置：
 
 ```powershell
-Copy-Item .\faramita-backend\src\main\resources\application-dev.example.yml .\faramita-backend\src\main\resources\application-dev.yml
-Copy-Item .\faramita-backend\src\main\resources\application-prod.example.yml .\faramita-backend\src\main\resources\application-prod.yml
+Copy-Item .\backend\src\main\resources\application-dev.example.yml .\backend\src\main\resources\application-dev.yml
+Copy-Item .\backend\src\main\resources\application-prod.example.yml .\backend\src\main\resources\application-prod.yml
 ```
 
 ### 第四步：初始化数据库
@@ -171,7 +172,7 @@ Copy-Item .\faramita-backend\src\main\resources\application-prod.example.yml .\f
 先执行数据库结构脚本：
 
 ```powershell
-mysql -h localhost -P 3306 -u root -p < .\faramita-backend\sql\01_schema.sql
+mysql -h localhost -P 3306 -u root -p < .\backend\sql\01_schema.sql
 ```
 
 说明：
@@ -183,7 +184,7 @@ mysql -h localhost -P 3306 -u root -p < .\faramita-backend\sql\01_schema.sql
 ### 第五步：启动后端
 
 ```powershell
-cd .\faramita-backend
+cd .\backend
 mvn spring-boot:run "-Dspring-boot.run.profiles=dev"
 ```
 
@@ -194,7 +195,7 @@ mvn spring-boot:run "-Dspring-boot.run.profiles=dev"
 ### 第六步：启动前端
 
 ```powershell
-cd .\faramita
+cd .\frontend
 npm install
 npm run dev
 ```
@@ -267,14 +268,14 @@ spring:
 
 ### 前端示例
 
-- [`.env.development.example`](/D:/Education/Project/Faramita/faramita/.env.development.example)
-- [`.env.production.example`](/D:/Education/Project/Faramita/faramita/.env.production.example)
+- `frontend/.env.development.example`
+- `frontend/.env.production.example`
 
 ### 后端示例
 
-- [`application.yml`](/D:/Education/Project/Faramita/faramita-backend/src/main/resources/application.yml)
-- [`application-dev.example.yml`](/D:/Education/Project/Faramita/faramita-backend/src/main/resources/application-dev.example.yml)
-- [`application-prod.example.yml`](/D:/Education/Project/Faramita/faramita-backend/src/main/resources/application-prod.example.yml)
+- `backend/src/main/resources/application.yml`
+- `backend/src/main/resources/application-dev.example.yml`
+- `backend/src/main/resources/application-prod.example.yml`
 
 ### 实际建议
 
@@ -413,4 +414,4 @@ spring:
 
 那这份 README 就完成了它最重要的任务。
 
-如果你愿意继续完善它，这个项目也非常欢迎你把它变成你自己的导航站、文档站，或者一个更完整的开源内容管理项目。
+如果你愿意继续完善它，优先保持“个人门户”定位：公开页面服务于 Nobeta 的内容表达，后台负责让这些内容能够长期维护。

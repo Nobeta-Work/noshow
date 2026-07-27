@@ -1,848 +1,479 @@
-<!--
-  Home 视图组件
-  主页面，支持普通网格视图和塔罗牌3D视图切换
--->
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted, computed, watch } from 'vue'
-import { useRouter } from 'vue-router'
-import { BASE_NAV_LINKS, type NavLink } from '@/config/navConfig'
-import NavCard from '@/components/NavCard.vue'
-import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision'
-import { RotateCw, Sparkles, LayoutGrid } from 'lucide-vue-next'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { ArrowDown, ArrowUpRight, Compass } from 'lucide-vue-next'
 import { getPublicGuides } from '@/api/guides'
-import { ApiError } from '@/types/api'
 import type { GuidePublicListItem } from '@/types/guide'
-import { GUIDE_PROJECTS } from '@/config/guideProjects'
 
-const router = useRouter()
-const guides = ref<GuidePublicListItem[]>([])
-const guidesLoading = ref(false)
-const guidesError = ref('')
+type PortalGuide = Pick<GuidePublicListItem, 'slug' | 'title' | 'subtitle' | 'description' | 'logoUrl'>
 
-// --- 模式切换 ---
-const isTarotMode = ref(false)
+const FALLBACK_ICON_URL = 'https://faramita.online/i/2026/07/07/4817229336bd48639830286ac148a095.png'
 
-// --- Grid View 逻辑 ---
-const navLinks = computed<NavLink[]>(() => [
-  ...BASE_NAV_LINKS,
-  ...guides.value.map((guide, index) => ({
-    id: BASE_NAV_LINKS.length + index + 1,
-    title: guide.title,
-    subtitle: guide.subtitle ?? '',
-    url: `/guide/${guide.slug}`,
-    iconPath: guide.logoUrl ?? '',
-    description: guide.description,
-  })),
-])
+const fallbackGuides: PortalGuide[] = [
+  { slug: 'guide', title: 'Guide', subtitle: '设计系统', description: 'Nobeta Guide', logoUrl: FALLBACK_ICON_URL },
+  { slug: 'projects', title: 'Projects', subtitle: '实验记录', description: 'Nobeta Projects', logoUrl: FALLBACK_ICON_URL },
+  { slug: 'notes', title: 'Notes', subtitle: '随手记', description: 'Nobeta Notes', logoUrl: FALLBACK_ICON_URL },
+  { slug: 'about', title: 'About', subtitle: '关于 Nobeta', description: 'About Nobeta', logoUrl: FALLBACK_ICON_URL },
+  { slug: 'archive', title: 'Archive', subtitle: '归档', description: 'Nobeta Archive', logoUrl: FALLBACK_ICON_URL },
+  { slug: 'links', title: 'Links', subtitle: '外部连接', description: 'Nobeta Links', logoUrl: FALLBACK_ICON_URL },
+  { slug: 'worlds', title: 'Worlds', subtitle: '世界与故事', description: 'Nobeta Worlds', logoUrl: FALLBACK_ICON_URL },
+  { slug: 'gallery', title: 'Gallery', subtitle: '图像收藏', description: 'Nobeta Gallery', logoUrl: FALLBACK_ICON_URL },
+  { slug: 'lab', title: 'Lab', subtitle: '试验场', description: 'Nobeta Lab', logoUrl: FALLBACK_ICON_URL },
+  { slug: 'bbs', title: 'BBS', subtitle: '交流空间', description: 'Nobeta BBS', logoUrl: FALLBACK_ICON_URL },
+  { slug: 'tools', title: 'Tools', subtitle: '工具集', description: 'Nobeta Tools', logoUrl: FALLBACK_ICON_URL },
+  { slug: 'downloads', title: 'Downloads', subtitle: '下载', description: 'Nobeta Downloads', logoUrl: FALLBACK_ICON_URL },
+  { slug: 'changelog', title: 'Changelog', subtitle: '更新记录', description: 'Nobeta Changelog', logoUrl: FALLBACK_ICON_URL },
+  { slug: 'reading', title: 'Reading', subtitle: '阅读清单', description: 'Nobeta Reading', logoUrl: FALLBACK_ICON_URL },
+  { slug: 'sketches', title: 'Sketches', subtitle: '草图', description: 'Nobeta Sketches', logoUrl: FALLBACK_ICON_URL },
+  { slug: 'friends', title: 'Friends', subtitle: '友邻', description: 'Nobeta Friends', logoUrl: FALLBACK_ICON_URL },
+  { slug: 'contact', title: 'Contact', subtitle: '联系', description: 'Contact Nobeta', logoUrl: FALLBACK_ICON_URL },
+  { slug: 'status', title: 'Status', subtitle: '状态', description: 'Nobeta Status', logoUrl: FALLBACK_ICON_URL },
+]
 
-const fallbackNavLinks = GUIDE_PROJECTS.map((project) => ({
-  id: project.id,
-  title: project.title,
-  subtitle: project.subtitle,
-  url: `/guide/${project.slug}`,
-  iconPath: project.iconPath,
-  description: project.description,
-}))
-
-const displayLinks = computed(() => navLinks.value.length > 0 ? navLinks.value : fallbackNavLinks)
-
-const gridColsClass = computed(() => {
-  const displayCount = displayLinks.value.length
-  if (displayCount === 1) return 'grid-cols-1 max-w-2xl mx-auto'
-  else if (displayCount === 2) return 'grid-cols-1 md:grid-cols-2 max-w-4xl mx-auto'
-  else if (displayCount === 3) return 'grid-cols-1 md:grid-cols-3 max-w-6xl mx-auto'
-  else return 'grid-cols-1 md:grid-cols-2 lg:grid-cols-4'
-})
-
-// --- Tarot View 逻辑 ---
-const videoRef = ref<HTMLVideoElement | null>(null)
+const pageRoot = ref<HTMLElement | null>(null)
 const canvasRef = ref<HTMLCanvasElement | null>(null)
-const activeIndex = ref(0)
-const isPinching = ref(false)
-const selectedId = ref<number | null>(null)
-const revealedId = ref<number | null>(null) // 新增：已翻开的卡片ID
-const cameraRotation = ref(0)
-const hasCameraPermission = ref(false)
-const isModelLoading = ref(false) // 新增：模型加载状态
-const imageErrors = ref<Record<number, boolean>>({})
+const viewportWidth = ref(1440)
+const guides = ref<PortalGuide[]>([])
+const activePage = ref(0)
+const flagPage = ref(1)
+const isTransitioning = ref(false)
+const expandedMobileRows = ref<Record<number, 'left' | 'right'>>({})
 
-let handLandmarker: HandLandmarker | undefined
-let cameraStream: MediaStream | undefined
-let lastVideoTime = -1
-let animationFrameId: number
-let lastPalmX = -1
-let isVisionInitialized = false
+const guideItems = computed(() => guides.value.length ? guides.value : fallbackGuides)
+const visibleCount = computed(() => viewportWidth.value < 680 ? 3 : viewportWidth.value < 1080 ? 4 : 6)
+const pageCount = computed(() => Math.max(1, Math.ceil(guideItems.value.length / visibleCount.value)))
+const pageItems = computed(() => guideItems.value.slice(activePage.value * visibleCount.value, activePage.value * visibleCount.value + visibleCount.value))
+const splitIndex = computed(() => Math.ceil(pageItems.value.length / 2))
+const leftItems = computed(() => pageItems.value.slice(0, splitIndex.value))
+const rightItems = computed(() => pageItems.value.slice(splitIndex.value))
+const pageProgress = computed(() => pageCount.value <= 1 ? 0 : activePage.value / (pageCount.value - 1))
+const boatStyle = computed(() => ({ left: `${15 + pageProgress.value * 70}%` }))
+const currentPageLabel = computed(() => String(flagPage.value).padStart(2, '0'))
 
-function handleImageError(id: number) {
-  imageErrors.value[id] = true
-}
+let transitionTimer: number | undefined
+let flagTimer: number | undefined
+let resizeObserver: ResizeObserver | undefined
 
 async function loadGuides() {
-  guidesLoading.value = true
-  guidesError.value = ''
-
   try {
     guides.value = await getPublicGuides()
-  } catch (error) {
-    guidesError.value = error instanceof ApiError ? error.message : 'GUIDE 列表加载失败'
-  } finally {
-    guidesLoading.value = false
+  } catch {
+    guides.value = []
   }
 }
 
-// 切换模式处理
-watch(isTarotMode, async (newVal) => {
-  if (newVal) {
-    // 进入塔罗模式
-    
-    // 初始化粒子背景
-    await initParticleBackground() // 确保 canvas 存在后初始化
-    window.addEventListener('keydown', handleKeydown)
-    window.addEventListener('mousedown', handleMouseDown)
-    window.addEventListener('mousemove', handleMouseMove)
-    window.addEventListener('mouseup', handleMouseUp)
-    // 兼容触摸设备
-    window.addEventListener('touchstart', handleTouchStart)
-    window.addEventListener('touchmove', handleTouchMove)
-    window.addEventListener('touchend', handleTouchEnd)
-    
-    // 初始化视觉模型
-    if (!isVisionInitialized) {
-      isModelLoading.value = true
-      try {
-        await initVision()
-        isVisionInitialized = true
-      } catch (error) {
-        console.error("Failed to init vision:", error)
-      } finally {
-        isModelLoading.value = false
-      }
-    }
-    
-    await startCamera()
-    if (videoRef.value) {
-      // 只有当数据加载完毕后才开始检测，防止宽高为0导致报错
-      videoRef.value.onloadeddata = () => {
-         // 开始循环
-         detectHands()
-      }
-    }
-  } else {
-    // 退出塔罗模式
-    stopCamera()
-    if (animationFrameId) cancelAnimationFrame(animationFrameId)
-    window.removeEventListener('keydown', handleKeydown)
-    window.removeEventListener('mousedown', handleMouseDown)
-    window.removeEventListener('mousemove', handleMouseMove)
-    window.removeEventListener('mouseup', handleMouseUp)
-    window.removeEventListener('touchstart', handleTouchStart)
-    window.removeEventListener('touchmove', handleTouchMove)
-    window.removeEventListener('touchend', handleTouchEnd)
-    
-    // 重置状态
-    isPinching.value = false
-    revealedId.value = null
-  }
-})
+function goToPage(nextPage: number) {
+  if (isTransitioning.value || pageCount.value <= 1) return
+  const target = Math.max(0, Math.min(pageCount.value - 1, nextPage))
+  if (target === activePage.value) return
 
-// 鼠标/触摸 拖拽逻辑
-let isDragging = false
-let startX = 0
-let startActiveIndex = 0
-
-function handleMouseDown(e: MouseEvent) {
-  startDrag(e.clientX)
+  isTransitioning.value = true
+  expandedMobileRows.value = {}
+  activePage.value = target
+  if (flagTimer) window.clearTimeout(flagTimer)
+  if (transitionTimer) window.clearTimeout(transitionTimer)
+  flagTimer = window.setTimeout(() => { flagPage.value = target + 1 }, 340)
+  transitionTimer = window.setTimeout(() => { isTransitioning.value = false }, 900)
 }
 
-function handleMouseMove(e: MouseEvent) {
-  moveDrag(e.clientX)
+function goNext() { goToPage(activePage.value + 1) }
+function goPrevious() { goToPage(activePage.value - 1) }
+
+function estimateTextUnits(value: string) {
+  return Array.from(value).reduce((total, character) => total + (/[^\u0000-\u00ff]/.test(character) ? 1 : 0.58), 0)
 }
 
-function handleMouseUp() {
-  endDrag()
+function cardWidthStyle(guide: PortalGuide) {
+  const summary = guide.subtitle || guide.description
+  const contentUnits = Math.max(estimateTextUnits(guide.title) * 1.15, estimateTextUnits(summary) * 0.72)
+  const width = Math.min(31, Math.max(15.5, 12.6 + contentUnits * 0.7))
+  return { '--card-width': `${width}rem` }
 }
 
-function handleTouchStart(e: TouchEvent) {
-  const touch = e.touches.item(0)
-  if (touch) {
-    startDrag(touch.clientX)
+function toggleMobileCard(rowIndex: number, side: 'left' | 'right') {
+  const nextRows = { ...expandedMobileRows.value }
+  if (nextRows[rowIndex] === side) delete nextRows[rowIndex]
+  else nextRows[rowIndex] = side
+  expandedMobileRows.value = nextRows
+}
+
+function isMobileCardExpanded(rowIndex: number, side: 'left' | 'right') {
+  return expandedMobileRows.value[rowIndex] === side
+}
+
+function handleLogoLoad(event: Event) {
+  const image = event.currentTarget as HTMLImageElement
+  image.dataset.wide = String(image.naturalWidth / Math.max(image.naturalHeight, 1) > 1.8)
+}
+
+function handleWheel(event: WheelEvent) {
+  if (Math.abs(event.deltaY) < 8) return
+  event.deltaY > 0 ? goNext() : goPrevious()
+}
+
+function handleKeydown(event: KeyboardEvent) {
+  const nextKeys = ['ArrowDown', 'ArrowRight', 'PageDown', 'd', 'D']
+  const previousKeys = ['ArrowUp', 'ArrowLeft', 'PageUp', 'a', 'A']
+  if (nextKeys.includes(event.key)) {
+    event.preventDefault()
+    goNext()
+  } else if (previousKeys.includes(event.key)) {
+    event.preventDefault()
+    goPrevious()
   }
 }
 
-function handleTouchMove(e: TouchEvent) {
-  const touch = e.touches.item(0)
-  if (touch) {
-    if (isDragging) e.preventDefault()
-    moveDrag(touch.clientX)
-  }
-}
+// The map is drawn on canvas so the animation does not rerender the Vue tree.
+let animationFrame = 0
+let canvasWidth = 0
+let canvasHeight = 0
+let devicePixelRatio = 1
+let reduceMotion = false
 
-function handleTouchEnd() {
-  endDrag()
-}
-
-function startDrag(x: number) {
-  if (!isTarotMode.value) return
-  isDragging = true
-  startX = x
-  startActiveIndex = activeIndex.value
-}
-
-function moveDrag(x: number) {
-  if (!isTarotMode.value || !isDragging) return
-  
-  const deltaX = x - startX
-  // 灵敏度系数
-  const sensitivity = 0.005 
-  
-  // 防抖/平滑处理：使用加权平均或其他方式？
-  // 简单的防抖通常指减少触发频率，但这里需要实时跟随。
-  // 用户提到的“防抖”在手势移动（MediaPipe）中更常见，因为手部识别会有微小抖动。
-  // 这里是鼠标/触摸拖拽，通常比较稳定。
-  // 但如果是指 MediaPipe 的手势控制：
-  
-  const newIndex = startActiveIndex - deltaX * sensitivity
-  // 限制范围
-  activeIndex.value = Math.max(-0.5, Math.min(displayLinks.value.length - 0.5, newIndex))
-}
-
-// 增加手势移动防抖 (MediaPipe)
-// 使用简单的低通滤波器 (Low Pass Filter) 或移动平均
-const handPositions: number[] = []
-const SMOOTHING_FACTOR = 5 // 移动平均窗口大小
-
-function smoothHandPosition(rawX: number): number {
-    handPositions.push(rawX)
-    if (handPositions.length > SMOOTHING_FACTOR) {
-        handPositions.shift()
-    }
-    const sum = handPositions.reduce((a, b) => a + b, 0)
-    return sum / handPositions.length
-}
-
-function endDrag() {
-  isDragging = false
-}
-
-function handleKeydown(e: KeyboardEvent) {
-  if (!isTarotMode.value) return
-  
-  switch(e.key) {
-    case 'ArrowLeft':
-      activeIndex.value = Math.max(-0.5, activeIndex.value - 1)
-      break
-    case 'ArrowRight':
-      activeIndex.value = Math.min(displayLinks.value.length - 0.5, activeIndex.value + 1)
-      break
-    case 'ArrowUp':
-      // 触发悬浮
-      isPinching.value = true
-      break
-    case 'ArrowDown':
-      // 解除悬浮
-      isPinching.value = false
-      break
-    case 'Enter':
-    case ' ':
-      // 确认选择
-      if (isPinching.value) {
-        const roundedIndex = Math.round(activeIndex.value)
-        if (Math.abs(activeIndex.value - roundedIndex) < 0.4) {
-             const currentLink = displayLinks.value[roundedIndex]
-             if (currentLink && selectedId.value !== currentLink.id) {
-               handleSelect(currentLink)
-             }
-        }
-      }
-      break
-  }
-}
-
-async function initVision() {
-  const vision = await FilesetResolver.forVisionTasks(
-    "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@latest/wasm"
-  )
-  handLandmarker = await HandLandmarker.createFromOptions(vision, {
-    baseOptions: {
-      modelAssetPath: "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
-      delegate: "GPU"
-    },
-    runningMode: "VIDEO",
-    numHands: 1
-  })
-}
-
-async function startCamera() {
-  try {
-    cameraStream = await navigator.mediaDevices.getUserMedia({ video: true })
-    if (videoRef.value) {
-      videoRef.value.srcObject = cameraStream
-      videoRef.value.play()
-      hasCameraPermission.value = true
-    }
-  } catch (e) {
-    console.error("Camera permission denied or error:", e)
-    hasCameraPermission.value = false
-  }
-}
-
-function stopCamera() {
-  if (cameraStream) {
-    cameraStream.getTracks().forEach(track => track.stop())
-    cameraStream = undefined
-  }
-}
-
-function rotateCamera() {
-  cameraRotation.value = (cameraRotation.value + 90) % 360
-}
-
-function detectHands() {
-  if (!isTarotMode.value) return // 退出模式停止检测
-
-  // 如果 video 没有准备好，或者没有宽高，或者模型没加载好，就下一帧再试
-  if (!videoRef.value || !handLandmarker || videoRef.value.readyState < 2) {
-    animationFrameId = requestAnimationFrame(detectHands)
-    return
-  }
-
-  let startTimeMs = performance.now()
-  if (lastVideoTime !== videoRef.value.currentTime) {
-    lastVideoTime = videoRef.value.currentTime
-    const results = handLandmarker.detectForVideo(videoRef.value, startTimeMs)
-    
-    if (results.landmarks && results.landmarks.length > 0) {
-      const landmarks = results.landmarks[0]
-      if (landmarks && landmarks.length > 8) {
-        const thumbTip = landmarks[4]
-        const indexTip = landmarks[8]
-        const palm = landmarks[0]
-
-        if (thumbTip && indexTip && palm) {
-          // Pinch detection
-          const distance = Math.sqrt(
-            Math.pow(thumbTip.x - indexTip.x, 2) + Math.pow(thumbTip.y - indexTip.y, 2)
-          )
-
-          const wasPinching = isPinching.value
-          isPinching.value = distance < 0.05
-          
-          const roundedIndex = Math.round(activeIndex.value)
-          const currentLink = displayLinks.value[roundedIndex]
-          const isTargetInRange = Math.abs(activeIndex.value - roundedIndex) < 0.4 && currentLink
-          
-          // 悬浮（捏合）逻辑：如果捏合且在卡片范围内，则翻转
-          if (isPinching.value) {
-             if (isTargetInRange) {
-                 revealedId.value = currentLink.id
-             }
-          } else {
-             // 如果不再捏合（松开）
-             // 1. 如果是刚松开且在范围内（即将触发点击），暂不重置，交给 Select Logic
-             // 2. 如果已选中（正在破碎），不重置
-             // 3. 其他情况（移动中、松开但不在范围内），重置翻转
-             if (wasPinching && isTargetInRange) {
-                 // Do nothing, wait for Select Logic
-             } else if (!selectedId.value) {
-                 revealedId.value = null
-             }
-          }
-          
-          // Movement Logic
-          const rawPalmX = 1 - palm.x 
-          // 应用防抖平滑
-          const currentPalmX = smoothHandPosition(rawPalmX)
-
-          if (lastPalmX !== -1 && !isPinching.value) {
-            const delta = currentPalmX - lastPalmX
-            // 增加阈值防抖 (Dead zone)
-            if (Math.abs(delta) > 0.001) { 
-               activeIndex.value -= delta * 4 
-    activeIndex.value = Math.max(-0.5, Math.min(displayLinks.value.length - 0.5, activeIndex.value))
-            }
-          }
-          lastPalmX = currentPalmX
-          
-          // Select Logic (Click)
-          if (wasPinching && !isPinching.value) {
-            if (isTargetInRange) {
-                 activeIndex.value = roundedIndex // 吸附
-                 handleSelect(currentLink)
-            }
-          }
-        }
-      }
-    } else {
-        lastPalmX = -1
-    }
-  }
-  animationFrameId = requestAnimationFrame(detectHands)
-}
-
-function handleSelect(link: any) {
-  // 1. 如果尚未翻开，先翻开（手势操作可能已经翻开了，但鼠标点击可能没有）
-  if (revealedId.value !== link.id) {
-      revealedId.value = link.id
-  }
-
-  // 2. 立即执行选中逻辑（因为现在翻面是在悬浮阶段完成的，点击即确认）
-  selectedId.value = link.id
-  
-  // 播放破碎音效
-  const audio = new Audio('/musics/freesound_community-glass-shatter-3-100155.mp3')
-  audio.volume = 0.5
-  audio.play().catch(e => console.warn('Audio play failed:', e))
-  
-  setTimeout(() => {
-    if (link.url.startsWith('/')) {
-      router.push(link.url)
-    } else {
-      window.open(link.url, '_blank', 'noopener,noreferrer')
-      selectedId.value = null
-      revealedId.value = null // 重置翻开状态
-    }
-  }, 1500)
-}
-
-watch(
-  () => displayLinks.value.length,
-  (length, previousLength) => {
-    if (length === 0) {
-      activeIndex.value = -0.5
-      return
-    }
-
-    if (!previousLength) {
-      activeIndex.value = Math.floor(length / 2)
-      return
-    }
-
-    activeIndex.value = Math.max(-0.5, Math.min(length - 0.5, activeIndex.value))
-  },
-  { immediate: true },
-)
-
-function getCardStyle(index: number) {
-    const radius = 1000 
-    const angleStep = 30 
-    
-    const relativeIndex = index - activeIndex.value
-    const theta = relativeIndex * angleStep * (Math.PI / 180)
-    
-    const x = radius * Math.sin(theta)
-    const z = radius * (Math.cos(theta) - 1)
-    
-    // 移除侧面卡片的 Y 轴旋转，使其始终面向屏幕，仅保留位移带来的近大远小
-    const rotateY = 0 
-
-    const distance = Math.abs(relativeIndex)
-    const isCenter = Math.round(activeIndex.value) === index
-    const isPinchingThis = isPinching.value && isCenter
-    
-    // 重构暗色模式逻辑：使用 filter 和 opacity 而不是黑色遮罩
-    // 侧边卡片变暗、变灰、半透明
-    const filter = isCenter 
-        ? 'brightness(1.1) contrast(1.1) drop-shadow(0 0 15px rgba(255, 215, 0, 0.3))' 
-        : 'brightness(0.5) grayscale(0.8) blur(1px)'
-        
-    const cardOpacity = isCenter ? 1 : 0.4
-
-    return {
-        transform: `
-            translateX(${x}px) 
-            translateZ(${z}px) 
-            rotateY(${rotateY}deg)
-            translateY(${isPinchingThis ? '-60px' : '0px'})
-        `,
-        opacity: cardOpacity,
-        filter,
-        zIndex: 100 - Math.round(distance * 10),
-        pointerEvents: (isCenter ? 'auto' : 'none') as 'auto' | 'none'
-    }
-}
-
-// 粒子背景
-async function initParticleBackground() {
-  // 等待 DOM 更新，确保 canvasRef 存在
-  await new Promise(resolve => setTimeout(resolve, 100))
-  
+function resizeCanvas() {
+  const root = pageRoot.value
   const canvas = canvasRef.value
-  if (!canvas) return
-  const ctx = canvas.getContext('2d')
-  if (!ctx) return
-  
-  const resize = () => {
-    canvas.width = window.innerWidth
-    canvas.height = window.innerHeight
-  }
-  resize()
-  window.addEventListener('resize', resize)
-  
-  const particles: any[] = []
-  const particleCount = isTarotMode.value ? 120 : 80 // 调整粒子数量
-  
-  for (let i = 0; i < particleCount; i++) {
-    particles.push({
-      x: Math.random() * canvas.width,
-      y: Math.random() * canvas.height,
-      r: Math.random() * 2 + 0.5,
-      dx: (Math.random() - 0.5) * 0.2,
-      dy: (Math.random() - 0.5) * 0.2,
-      opacity: Math.random(),
-      fadeSpeed: Math.random() * 0.01 + 0.005,
-      // 紫色调为主：R: 100-160, G: 50-100, B: 200-255
-      color: `rgba(${Math.floor(Math.random() * 60 + 100)}, ${Math.floor(Math.random() * 50 + 50)}, ${Math.floor(Math.random() * 55 + 200)}, 1)`
-    })
-  }
-  
-  function animate() {
-    if (!isTarotMode.value) return // 退出模式停止动画
-    if (!ctx || !canvas) return
-    ctx.clearRect(0, 0, canvas.width, canvas.height)
-    
-    // 绘制连线
-    if (isTarotMode.value) {
-        ctx.strokeStyle = 'rgba(147, 51, 234, 0.1)'
-        ctx.lineWidth = 0.5
-        
-        for (let i = 0; i < particles.length; i++) {
-            for (let j = i + 1; j < particles.length; j++) {
-                const dx = particles[i].x - particles[j].x
-                const dy = particles[i].y - particles[j].y
-                const distance = Math.sqrt(dx * dx + dy * dy)
-                
-                if (distance < 100) { // 连线距离阈值
-                    ctx.beginPath()
-                    ctx.moveTo(particles[i].x, particles[i].y)
-                    ctx.lineTo(particles[j].x, particles[j].y)
-                    ctx.stroke()
-                }
-            }
-        }
-    }
-    
-    particles.forEach(p => {
-      p.x += p.dx
-      p.y += p.dy
-      if (p.x < 0 || p.x > canvas.width) p.dx *= -1
-      if (p.y < 0 || p.y > canvas.height) p.dy *= -1
-      
-      // 闪烁效果
-      p.opacity += p.fadeSpeed
-      if (p.opacity > 1 || p.opacity < 0.1) p.fadeSpeed *= -1
-      
-      ctx.beginPath()
-      // 亮色模式
-      ctx.fillStyle = p.color.replace('1)', `${p.opacity})`)
-      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2)
-      ctx.shadowBlur = 0
-      
-      ctx.fill()
-    })
-    requestAnimationFrame(animate)
-  }
-  animate()
+  if (!root || !canvas) return
+  const bounds = root.getBoundingClientRect()
+  canvasWidth = bounds.width
+  canvasHeight = bounds.height
+  devicePixelRatio = Math.min(window.devicePixelRatio || 1, 2)
+  canvas.width = Math.floor(canvasWidth * devicePixelRatio)
+  canvas.height = Math.floor(canvasHeight * devicePixelRatio)
+  canvas.style.width = `${canvasWidth}px`
+  canvas.style.height = `${canvasHeight}px`
 }
 
-onUnmounted(() => {
-  stopCamera()
-  if (animationFrameId) {
-    cancelAnimationFrame(animationFrameId)
+function drawIllustration(time: number) {
+  const canvas = canvasRef.value
+  if (!canvas || !canvasWidth || !canvasHeight) return
+  const context = canvas.getContext('2d')
+  if (!context) return
+
+  context.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0)
+  context.clearRect(0, 0, canvasWidth, canvasHeight)
+  context.lineCap = 'round'
+  context.lineJoin = 'round'
+
+  const motion = reduceMotion ? 0 : time * 0.00042
+  const centerX = canvasWidth * 0.5
+  const seaY = canvasHeight * (canvasWidth < 680 ? 0.69 : 0.64)
+  const mountainWidth = Math.min(canvasWidth * (canvasWidth < 680 ? 0.62 : 0.34), 520)
+  const mountainTop = canvasHeight * 0.13
+  const mountainGap = canvasWidth < 680 ? 40 : 48
+  const mountainBase = seaY - mountainGap
+  const reflectionBase = seaY + mountainGap
+  const reflectionApex = Math.min(canvasHeight - 18, seaY + (seaY - mountainTop))
+  const triangleLeft = centerX - mountainWidth / 2
+  const triangleRight = centerX + mountainWidth / 2
+
+  for (let layer = 0; layer < 13; layer += 1) {
+    const y = seaY + (layer - 5) * (canvasHeight < 680 ? 6 : 7)
+    context.beginPath()
+    for (let x = -30; x <= canvasWidth + 30; x += 16) {
+      const wave = Math.sin(x * 0.012 + motion * (0.75 + layer * 0.035) + layer) * (4 + layer * 0.28)
+      const secondary = Math.sin(x * 0.027 - motion * 0.45 + layer * 1.7) * 2.4
+      const pointY = y + wave + secondary
+      if (x === -30) context.moveTo(x, pointY)
+      else context.lineTo(x, pointY)
+    }
+    context.strokeStyle = `rgba(232, 240, 235, ${0.22 - layer * 0.009})`
+    context.lineWidth = layer === 5 ? 1.25 : 0.72
+    context.stroke()
+  }
+
+  for (let line = 0; line < 30; line += 1) {
+    const progress = line / 29
+    const drift = Math.sin(motion * 1.1 + line * 1.34) * (4 + progress * 7)
+    const apexX = centerX + Math.sin(motion * 0.7 + line) * 2.5
+    const endX = triangleLeft + mountainWidth * progress + drift
+    const bend = (progress - 0.5) * 90 + Math.sin(motion + line) * 15
+
+    context.beginPath()
+    context.moveTo(apexX, mountainTop + Math.sin(line + motion) * 2)
+    context.bezierCurveTo(apexX + bend, mountainTop + (mountainBase - mountainTop) * 0.35, endX - bend * 0.55, mountainBase - (mountainBase - mountainTop) * 0.18, endX, mountainBase)
+    context.strokeStyle = `rgba(240, 245, 239, ${0.16 + (line % 5) * 0.035})`
+    context.lineWidth = line % 7 === 0 ? 1.1 : 0.65
+    context.stroke()
+
+    const reflectionStartX = triangleLeft + mountainWidth * progress - drift * 0.6
+    context.beginPath()
+    context.moveTo(reflectionStartX, reflectionBase)
+    context.bezierCurveTo(
+      reflectionStartX + bend * 0.45,
+      reflectionBase + (reflectionApex - reflectionBase) * 0.24,
+      centerX - bend * 0.7,
+      reflectionBase + (reflectionApex - reflectionBase) * 0.7,
+      apexX,
+      reflectionApex,
+    )
+    context.strokeStyle = `rgba(212, 224, 220, ${0.045 + (line % 4) * 0.014})`
+    context.lineWidth = 0.56
+    context.stroke()
+  }
+
+  for (let particle = 0; particle < 36; particle += 1) {
+    const x = (particle * 113 + Math.sin(motion * 0.6 + particle) * 18) % canvasWidth
+    const y = (particle * 47 + Math.cos(motion * 0.4 + particle) * 14) % (seaY - 20)
+    context.beginPath()
+    context.arc(x, y, particle % 7 === 0 ? 1.35 : 0.7, 0, Math.PI * 2)
+    context.fillStyle = `rgba(232, 240, 235, ${0.18 + (particle % 4) * 0.05})`
+    context.fill()
+  }
+}
+
+function animateIllustration(time: number) {
+  drawIllustration(time)
+  if (!reduceMotion) animationFrame = window.requestAnimationFrame(animateIllustration)
+}
+
+watch(pageCount, (count) => {
+  if (activePage.value > count - 1) {
+    activePage.value = Math.max(0, count - 1)
+    flagPage.value = activePage.value + 1
   }
 })
 
 onMounted(() => {
   loadGuides()
+  if (pageRoot.value) {
+    resizeObserver = new ResizeObserver(() => {
+      viewportWidth.value = pageRoot.value?.clientWidth ?? window.innerWidth
+      resizeCanvas()
+    })
+    resizeObserver.observe(pageRoot.value)
+  }
+  viewportWidth.value = pageRoot.value?.clientWidth ?? window.innerWidth
+  pageRoot.value?.focus({ preventScroll: true })
+  resizeCanvas()
+  reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  animateIllustration(performance.now())
+})
+
+onUnmounted(() => {
+  window.cancelAnimationFrame(animationFrame)
+  resizeObserver?.disconnect()
+  if (transitionTimer) window.clearTimeout(transitionTimer)
+  if (flagTimer) window.clearTimeout(flagTimer)
 })
 </script>
 
 <template>
-  <div class="min-h-screen relative">
-    
-    <!-- 模式切换按钮 (始终显示) -->
-    <div class="fixed bottom-6 right-6 z-[60]">
-      <button 
-        @click="isTarotMode = !isTarotMode"
-        class="
-          p-4 rounded-full shadow-2xl backdrop-blur-md transition-all duration-500
-          border border-gray-200 dark:border-white/20
-          group
-        "
-        :class="isTarotMode ? 'bg-white/80 dark:bg-[#2a1e3f]/88 hover:bg-gray-50 dark:hover:bg-[#3a2858]' : 'bg-white/80 dark:bg-[#121820]/80 hover:bg-gray-100 dark:hover:bg-[#1a212a]'"
-        :title="isTarotMode ? '返回普通视图' : '进入塔罗模式 (Beta)'"
-      >
-        <LayoutGrid v-if="isTarotMode" class="w-6 h-6 text-gray-700 dark:text-white" />
-        <Sparkles v-else class="w-6 h-6 text-purple-600 dark:text-purple-400 group-hover:rotate-12 transition-transform" />
-      </button>
-    </div>
+  <section
+    ref="pageRoot"
+    class="nobeta-home"
+    :class="{ 'is-transitioning': isTransitioning }"
+    tabindex="0"
+    aria-label="Nobeta 个人门户"
+    @wheel.prevent="handleWheel"
+    @keydown="handleKeydown"
+    @contextmenu.prevent="goNext"
+  >
+    <canvas ref="canvasRef" class="map-illustration" aria-hidden="true"></canvas>
+    <div class="paper-noise" aria-hidden="true"></div>
 
-    <!-- 普通 Grid 视图 -->
-    <Transition
-      enter-active-class="transition-opacity duration-500"
-      enter-from-class="opacity-0"
-      enter-to-class="opacity-100"
-      leave-active-class="transition-opacity duration-300"
-      leave-from-class="opacity-100"
-      leave-to-class="opacity-0"
-    >
-      <div v-if="!isTarotMode" class="container mx-auto px-6 py-24 min-h-screen">
-        <div class="max-w-4xl mx-auto mb-8 space-y-3">
-          <p v-if="guidesLoading" class="rounded-2xl bg-black/5 dark:bg-[#121820]/80 px-4 py-3 text-sm text-muted">
-            正在同步 GUIDE 列表...
-          </p>
-
-          <p v-if="guidesError" class="rounded-2xl bg-amber-500/10 px-4 py-3 text-sm text-amber-600 dark:text-amber-400">
-            {{ guidesError }}。当前仅展示已发布项目。
-          </p>
-        </div>
-
-        <div :class="['grid gap-8', gridColsClass]">
-          <NavCard
-            v-for="(link, index) in displayLinks"
-            :key="link.id"
-            :nav-link="link"
-            :index="index"
-            class="w-full md:w-auto"
-          />
-        </div>
-
-        <div v-if="displayLinks.length === 0" class="text-center py-20">
-          <p class="text-gray-400 dark:text-gray-300 font-serif text-lg">暂无导航项</p>
-        </div>
-      </div>
-    </Transition>
-
-    <!-- 塔罗牌 3D 视图 -->
-    <Transition
-      enter-active-class="transition-opacity duration-700"
-      enter-from-class="opacity-0"
-      enter-to-class="opacity-100"
-      leave-active-class="transition-opacity duration-300"
-      leave-from-class="opacity-100"
-      leave-to-class="opacity-0"
-    >
-      <div v-if="isTarotMode" class="fixed inset-0 pt-20 overflow-hidden font-sans tracking-wide z-40 transition-colors duration-500
-            bg-[radial-gradient(ellipse_at_bottom,_var(--tw-gradient-stops))] from-[#2e1065] via-[#0f172a] to-black">
-        
-        <div v-if="isModelLoading" class="absolute inset-0 z-[60] flex items-center justify-center bg-transparent backdrop-blur-sm">
-          <div class="flex flex-col items-center gap-3 p-6 rounded-2xl bg-transparent shadow-xl border border-white/10">
-            <div class="w-8 h-8 border-2 border-purple-500 border-t-transparent rounded-full animate-spin"></div>
-            <span class="text-sm font-medium text-gray-200">Loading Vision Model...</span>
-          </div>
-        </div>
-
-        <canvas ref="canvasRef" class="absolute inset-0 z-0 pointer-events-none opacity-60 mix-blend-screen"></canvas>
-
-        <!-- 摄像头预览 -->
-        <div class="absolute right-6 bottom-24 z-50 flex flex-col items-end gap-2">
-            <div class="bg-gray-900/60 backdrop-blur-md border border-white/20 p-2 rounded-lg text-xs text-white mb-2 max-w-[200px] text-right shadow-lg">
-                 <span v-if="!hasCameraPermission">请允许摄像头权限以体验手势交互</span>
-                 <span v-else>手势控制: 左右移动手掌切换 · 捏合手指悬浮 · 松开确认</span>
-            </div>
-
-            <div class="relative w-40 h-32 border border-white/10 rounded-xl overflow-hidden shadow-2xl transition-all duration-300 group hover:scale-105 hover:border-purple-500/50 bg-transparent">
-                <video 
-                    ref="videoRef" 
-                    class="w-full h-full object-cover transition-transform duration-500 bg-transparent"
-                    :style="{ transform: `rotate(${cameraRotation}deg) scaleX(-1)` }" 
-                    muted 
-                    playsinline
-                ></video>
-                
-                <div class="absolute top-2 left-2">
-                     <div class="w-2 h-2 rounded-full shadow-[0_0_8px_rgba(74,222,128,0.8)] transition-colors duration-300" 
-                          :class="isPinching ? 'bg-indigo-400 shadow-indigo-400 animate-pulse' : 'bg-emerald-400'"></div>
-                </div>
-
-                <button 
-                    @click="rotateCamera"
-                    class="absolute top-2 right-2 p-1 rounded-full bg-black/50 hover:bg-black/65 text-white/80 transition-all opacity-0 group-hover:opacity-100"
-                    title="旋转摄像头"
-                >
-                    <RotateCw class="w-3 h-3" />
-                </button>
-            </div>
-        </div>
-        
-        <!-- 3D 舞台 -->
-        <div class="relative z-10 w-full h-[70vh] flex items-center justify-center perspective-[1200px]">
-          <div class="relative w-full h-full flex items-center justify-center transform-style-3d">
-            <div 
-              v-for="(link, index) in displayLinks" 
-              :key="link.id"
-              class="absolute w-72 h-[420px] rounded-xl shadow-2xl overflow-hidden transition-all duration-500 ease-out will-change-transform
-                     backdrop-blur-md
-                     border border-yellow-500/20
-                     group"
-              :class="[
-                selectedId === link.id ? 'animate-shatter pointer-events-none' : 'cursor-pointer',
-                // 当翻转或被选中时，容器背景变为透明，否则显示半透明背景
-                revealedId === link.id || selectedId === link.id ? 'bg-transparent' : 'bg-gray-900/40'
-              ]"
-              :style="getCardStyle(index)"
-              @mouseenter="() => { 
-                if (!isPinching) revealedId = link.id 
-              }"
-              @mouseleave="() => { 
-                if (!isPinching && !selectedId) revealedId = null 
-              }"
-              @click="() => { activeIndex = index; if(Math.round(activeIndex) === index) handleSelect(link); }"
-            >
-              <!-- 3D Card Inner Wrapper -->
-              <div 
-                class="relative w-full h-full transition-transform duration-700 transform-style-3d"
-                :style="{ transform: revealedId === link.id ? 'rotateY(180deg)' : 'rotateY(0deg)' }"
+    <div class="portal-stage">
+      <div class="guide-layout" aria-label="Nobeta 导航">
+        <div class="guide-column guide-column-left">
+          <Transition name="page-left" mode="out-in">
+            <div :key="activePage" class="guide-page">
+              <article
+                v-for="(guide, rowIndex) in leftItems"
+                :key="guide.slug"
+                class="guide-card guide-card-left"
+                :class="{ 'is-expanded': isMobileCardExpanded(rowIndex, 'left') }"
+                :style="cardWidthStyle(guide)"
               >
-                  <!-- Back Face (Geometric Pattern + Text) - Default View -->
-                  <div class="absolute inset-0 backface-hidden w-full h-full rounded-xl overflow-hidden
-                              bg-[#1a1a1a] backdrop-blur-md
-                              border-2 border-yellow-600/60 shadow-[inset_0_0_30px_rgba(0,0,0,0.8)]">
-                      
-                      <!-- Inner Border Frame -->
-                      <div class="absolute inset-3 border border-yellow-500/30 rounded-lg pointer-events-none z-10"></div>
-                      <div class="absolute inset-4 border border-yellow-500/10 rounded-lg pointer-events-none z-10"></div>
-
-                      <!-- Medieval Texture Background -->
-                      <div class="absolute inset-0 z-0 opacity-30 pointer-events-none mix-blend-overlay"
-                           style="background-image: url('https://www.transparenttextures.com/patterns/stardust.png');">
-                      </div>
-
-                      <!-- Top Decoration: Moon/Sun -->
-                      <div class="absolute top-8 left-0 right-0 flex justify-center z-10">
-                          <div class="relative w-12 h-6 overflow-hidden">
-                              <div class="absolute top-0 left-1/2 -translate-x-1/2 w-12 h-12 border-2 border-yellow-500/40 rounded-full"></div>
-                          </div>
-                      </div>
-
-                      <!-- Center Symbol: Medieval Rosette -->
-                      <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-48 h-48 flex items-center justify-center z-10">
-                          <!-- Outer Ring -->
-                          <div class="absolute w-40 h-40 border border-yellow-500/20 rounded-full"></div>
-                          <div class="absolute w-36 h-36 border border-yellow-500/10 rounded-full rotate-45"></div>
-                          
-                          <!-- Geometric Star -->
-                          <div class="absolute w-24 h-24 border border-yellow-500/30 rotate-45"></div>
-                          <div class="absolute w-24 h-24 border border-yellow-500/30"></div>
-                          
-                          <!-- Center Eye -->
-                          <div class="absolute w-8 h-8 bg-yellow-500/10 rounded-full border border-yellow-400/50 flex items-center justify-center shadow-[0_0_15px_rgba(234,179,8,0.3)]">
-                              <div class="w-2 h-2 bg-yellow-400 rounded-full animate-pulse"></div>
-                          </div>
-                          
-                          <!-- Rays -->
-                          <div class="absolute w-full h-[1px] bg-yellow-500/10 rotate-0"></div>
-                          <div class="absolute w-full h-[1px] bg-yellow-500/10 rotate-45"></div>
-                          <div class="absolute w-full h-[1px] bg-yellow-500/10 rotate-90"></div>
-                          <div class="absolute w-full h-[1px] bg-yellow-500/10 rotate-135"></div>
-                      </div>
-
-                      <!-- Content Overlay -->
-                      <div class="absolute inset-0 flex flex-col items-center justify-center z-20 pointer-events-none">
-                           <h3 class="text-3xl font-serif text-yellow-100/90 tracking-[0.2em] font-bold drop-shadow-md mb-2 text-center" style="text-shadow: 0 2px 4px rgba(0,0,0,0.8);">{{ link.title }}</h3>
-                           <div class="w-12 h-[1px] bg-gradient-to-r from-transparent via-yellow-500/60 to-transparent mb-2"></div>
-                           <p class="text-[10px] text-yellow-500/60 font-serif tracking-[0.3em] uppercase">{{ link.subtitle }}</p>
-                      </div>
-
-                      <!-- Bottom Decoration: Inverted Moon -->
-                      <div class="absolute bottom-8 left-0 right-0 flex justify-center z-10">
-                          <div class="relative w-12 h-6 overflow-hidden rotate-180">
-                              <div class="absolute top-0 left-1/2 -translate-x-1/2 w-12 h-12 border-2 border-yellow-500/40 rounded-full"></div>
-                          </div>
-                      </div>
-                      
-                      <!-- Corner Ornaments -->
-                      <div class="absolute top-2 left-2 w-2 h-2 bg-yellow-500/40 rounded-full"></div>
-                      <div class="absolute top-2 right-2 w-2 h-2 bg-yellow-500/40 rounded-full"></div>
-                      <div class="absolute bottom-2 left-2 w-2 h-2 bg-yellow-500/40 rounded-full"></div>
-                      <div class="absolute bottom-2 right-2 w-2 h-2 bg-yellow-500/40 rounded-full"></div>
-
-                      <!-- Bottom Text -->
-                      <div class="absolute bottom-4 left-0 right-0 text-center text-[8px] tracking-[0.4em] text-yellow-600/30 font-serif z-10">FARAMITA TAROT</div>
-                  </div>
-
-                  <!-- Front Face (Full Logo Image) - Rotated 180 -->
-                  <div class="absolute inset-0 backface-hidden w-full h-full rounded-xl overflow-hidden bg-black flex items-center justify-center
-                              border border-yellow-500/50 shadow-[0_0_30px_rgba(255,215,0,0.2)]"
-                       style="transform: rotateY(180deg);">
-                      <img 
-                        v-if="link.iconPath && !imageErrors[link.id]"
-                        :src="link.iconPath" 
-                        class="w-full h-full object-cover transition-all duration-700 filter brightness-110"
-                        @error="handleImageError(link.id)"
-                      />
-                      <div v-else class="text-6xl text-yellow-500 font-serif">
-                          {{ link.title[0] }}
-                      </div>
-                  </div>
-              </div>
-              
-              <!-- Shatter Effect Container (Outside of flip wrapper to avoid rotation issues during shatter?) -->
-              <!-- Actually, shatter applies to the whole card container, so it works fine. -->
-              
-              <div v-if="selectedId === link.id" class="absolute inset-0 z-50 flex flex-wrap pointer-events-none">
-                  <div v-for="n in 16" :key="n" 
-                       class="w-1/4 h-1/4 bg-gray-100 dark:bg-gray-800 animate-piece border border-gray-200 dark:border-white/10" 
-                       :style="{ 
-                         animationDelay: `${Math.random() * 0.2}s`,
-                         animationDuration: `${0.8 + Math.random() * 0.4}s`,
-                         '--dx': `${(Math.random() - 0.5) * 400}px`,
-                         '--dy': `${-200 - Math.random() * 300}px`,
-                         '--rot': `${(Math.random() - 0.5) * 720}deg`
-                       } as any">
-                  </div>
-              </div>
+                <button
+                  type="button"
+                  class="guide-mobile-trigger"
+                  :aria-expanded="isMobileCardExpanded(rowIndex, 'left')"
+                  :aria-label="`${isMobileCardExpanded(rowIndex, 'left') ? '收起' : '展开'} ${guide.title}`"
+                  @click.stop="toggleMobileCard(rowIndex, 'left')"
+                >
+                  <img v-if="guide.logoUrl" :src="guide.logoUrl" alt="" @load="handleLogoLoad" />
+                  <Compass v-else :size="25" :stroke-width="1.2" />
+                </button>
+                <RouterLink :to="`/guide/${guide.slug}`" class="guide-card-link">
+                  <span class="guide-icon" aria-hidden="true">
+                    <img v-if="guide.logoUrl" :src="guide.logoUrl" alt="" @load="handleLogoLoad" />
+                    <Compass v-else :size="25" :stroke-width="1.2" />
+                  </span>
+                  <span class="guide-copy">
+                    <span class="guide-title">{{ guide.title }}</span>
+                    <span class="guide-summary">{{ guide.subtitle || guide.description }}</span>
+                  </span>
+                  <ArrowUpRight class="guide-arrow" :size="19" :stroke-width="1.2" aria-hidden="true" />
+                </RouterLink>
+              </article>
             </div>
-          </div>
+          </Transition>
         </div>
-        
-        <!-- 底部标题 -->
-        <div class="absolute bottom-12 left-0 right-0 text-center z-10 pointer-events-none">
-           <h1 class="text-3xl md:text-4xl font-serif bg-clip-text text-transparent bg-gradient-to-r from-gray-600 via-gray-900 to-gray-600 dark:from-gray-400 dark:via-white dark:to-gray-400 opacity-90 tracking-widest drop-shadow-2xl">
-             FARAMITA
-           </h1>
-           <p class="text-xs text-gray-500 dark:text-gray-300 mt-2 tracking-[0.3em]">彼岸 · 导航</p>
+
+        <div class="guide-column guide-column-right">
+          <Transition name="page-right" mode="out-in">
+            <div :key="activePage" class="guide-page">
+              <article
+                v-for="(guide, rowIndex) in rightItems"
+                :key="guide.slug"
+                class="guide-card guide-card-right"
+                :class="{ 'is-expanded': isMobileCardExpanded(rowIndex, 'right') }"
+                :style="cardWidthStyle(guide)"
+              >
+                <button
+                  type="button"
+                  class="guide-mobile-trigger"
+                  :aria-expanded="isMobileCardExpanded(rowIndex, 'right')"
+                  :aria-label="`${isMobileCardExpanded(rowIndex, 'right') ? '收起' : '展开'} ${guide.title}`"
+                  @click.stop="toggleMobileCard(rowIndex, 'right')"
+                >
+                  <img v-if="guide.logoUrl" :src="guide.logoUrl" alt="" @load="handleLogoLoad" />
+                  <Compass v-else :size="25" :stroke-width="1.2" />
+                </button>
+                <RouterLink :to="`/guide/${guide.slug}`" class="guide-card-link">
+                  <span class="guide-icon" aria-hidden="true">
+                    <img v-if="guide.logoUrl" :src="guide.logoUrl" alt="" @load="handleLogoLoad" />
+                    <Compass v-else :size="25" :stroke-width="1.2" />
+                  </span>
+                  <span class="guide-copy">
+                    <span class="guide-title">{{ guide.title }}</span>
+                    <span class="guide-summary">{{ guide.subtitle || guide.description }}</span>
+                  </span>
+                  <ArrowUpRight class="guide-arrow" :size="19" :stroke-width="1.2" aria-hidden="true" />
+                </RouterLink>
+              </article>
+            </div>
+          </Transition>
         </div>
       </div>
-    </Transition>
-  </div>
+
+      <div class="boat-track" aria-hidden="true">
+        <div class="boat" :style="boatStyle">
+          <div class="boat-flag"><span>{{ currentPageLabel }}</span></div>
+          <div class="boat-mast"></div>
+          <div class="boat-hull"></div>
+        </div>
+      </div>
+
+      <nav class="page-indicator" aria-label="分页导航">
+        <button type="button" class="page-direction" :disabled="activePage === pageCount - 1 || isTransitioning" aria-label="下一页" @click="goNext">
+          <ArrowDown :size="21" :stroke-width="1.25" />
+        </button>
+        <div class="page-dots">
+          <button
+            v-for="page in pageCount"
+            :key="page"
+            type="button"
+            class="page-dot"
+            :class="{ 'is-active': page === activePage + 1 }"
+            :aria-label="`前往第 ${page} 页`"
+            :aria-current="page === activePage + 1 ? 'page' : undefined"
+            :disabled="isTransitioning"
+            @click="goToPage(page - 1)"
+          ></button>
+        </div>
+      </nav>
+    </div>
+  </section>
 </template>
 
 <style scoped>
-.container { max-width: 1280px; }
-
-@media (max-width: 768px) {
-  .grid > * { width: 90%; margin: 0 auto; }
+.nobeta-home {
+  --ink: #edf3ee;
+  --ink-soft: rgba(237, 243, 238, 0.58);
+  --ink-faint: rgba(237, 243, 238, 0.3);
+  --aqua: #7fe6e0;
+  position: relative;
+  min-height: 100dvh;
+  overflow: hidden;
+  isolation: isolate;
+  color: var(--ink);
+  background: radial-gradient(circle at 50% 34%, rgba(47, 74, 75, 0.17), transparent 34%), #05090b;
+  outline: none;
 }
 
-.perspective-\[1200px\] {
-  perspective: 1200px;
-}
-.transform-style-3d {
-  transform-style: preserve-3d;
-}
+.map-illustration,
+.paper-noise { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.map-illustration { z-index: -2; }
+.paper-noise { z-index: -1; opacity: 0.16; mix-blend-mode: screen; background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.18'/%3E%3C/svg%3E"); }
 
-.backface-hidden {
-  backface-visibility: hidden;
-}
+.portal-stage { position: relative; min-height: 100dvh; padding: 4.75rem 0 1rem; }
+.guide-layout { position: absolute; z-index: 2; top: clamp(7.4rem, 16vh, 9.2rem); right: 0; left: 0; display: grid; grid-template-columns: 1fr 1fr; gap: clamp(8rem, 23vw, 24rem); pointer-events: none; }
+.guide-column { min-width: 0; overflow: hidden; pointer-events: none; }
+.guide-column-left { justify-items: start; }
+.guide-column-right { justify-items: end; }
+.guide-page { display: grid; align-content: start; gap: clamp(1rem, 2.2vh, 1.5rem); width: 100%; pointer-events: none; }
+.guide-column-right .guide-page { justify-items: end; }
+.guide-card { position: relative; width: var(--card-width); min-height: 5.35rem; color: var(--ink); border: 1px solid rgba(237, 243, 238, .72); background: rgba(5, 9, 11, .32); overflow: hidden; pointer-events: auto; transition: width 480ms cubic-bezier(.19,1,.22,1), transform 480ms cubic-bezier(.19,1,.22,1), background 260ms ease, border-color 260ms ease; }
+.guide-card-left { border-left: 0; border-radius: 0 .25rem .58rem 0; }
+.guide-card-right { border-right: 0; border-radius: .58rem 0 0 .25rem; }
+.guide-card::before { content: ''; position: absolute; inset: .16rem; border: 1px solid rgba(237, 243, 238, .2); pointer-events: none; }
+.guide-card-left::before { left: 0; border-left: 0; border-radius: 0 .55rem .25rem 0; }
+.guide-card-right::before { right: 0; border-right: 0; border-radius: .25rem 0 0 .55rem; }
+.guide-card:hover, .guide-card:focus-within { background: rgba(127, 230, 224, .07); border-color: var(--aqua); }
+.guide-card-link { display: grid; grid-template-columns: 5.2rem max-content 1.3rem; align-items: center; gap: .85rem; min-height: 5.35rem; padding: .24rem 1rem .24rem .24rem; color: inherit; text-decoration: none; }
+.guide-card-right .guide-card-link { padding-right: .24rem; padding-left: 1rem; }
+.guide-icon { display: grid; place-items: center; align-self: stretch; width: 5.2rem; min-height: 4.85rem; color: var(--ink); background: rgba(237,243,238,.06); overflow: hidden; }
+.guide-icon img, .guide-mobile-trigger img { width: 100%; height: 100%; object-fit: contain; }
+.guide-icon img[data-wide='true'], .guide-mobile-trigger img[data-wide='true'] { object-fit: cover; }
+.guide-copy { min-width: 0; display: grid; gap: .18rem; }
+.guide-title { overflow: hidden; font-family: Georgia, 'Times New Roman', serif; font-size: clamp(1.04rem, 1.3vw, 1.22rem); line-height: 1.1; text-overflow: ellipsis; white-space: nowrap; }
+.guide-summary { overflow: hidden; color: var(--ink-soft); font-size: .72rem; letter-spacing: .08em; text-overflow: ellipsis; white-space: nowrap; }
+.guide-arrow { color: var(--ink-soft); transition: color 260ms ease, transform 260ms ease; }
+.guide-card:hover .guide-arrow, .guide-card:focus-within .guide-arrow { color: var(--aqua); transform: translate(.16rem, -.16rem); }
+.guide-mobile-trigger { display: none; }
 
-@keyframes shatter {
-  0% { transform: scale(1) translateY(-60px); opacity: 1; filter: brightness(2); }
-  100% { transform: scale(1.5) translateY(-200px); opacity: 0; filter: brightness(3); }
-}
+.boat-track { position: absolute; z-index: 3; top: 61.2%; left: 0; width: 100%; height: 5rem; pointer-events: none; }
+.boat { position: absolute; bottom: .2rem; width: 4.8rem; height: 4rem; transform: translateX(-50%); transition: left 920ms cubic-bezier(.19,1,.22,1); animation: boat-bob 3.8s ease-in-out infinite; }
+.boat-mast { position: absolute; left: 2.36rem; top: 0; width: 1px; height: 3.15rem; background: var(--ink); }
+.boat-flag { position: absolute; top: .12rem; left: 2.42rem; display: grid; place-items: center; width: 2.1rem; height: 1.55rem; color: #05090b; background: var(--ink); clip-path: polygon(0 0, 100% 28%, 0 100%); font: 700 .7rem/1 ui-monospace, SFMono-Regular, Menlo, monospace; transition: transform 320ms cubic-bezier(.19,1,.22,1); }
+.boat-flag span { position: absolute; top: .27rem; left: .34rem; }
+.is-transitioning .boat-flag { animation: flag-dip 680ms cubic-bezier(.19,1,.22,1); }
+.boat-hull { position: absolute; bottom: .1rem; left: .2rem; width: 4.35rem; height: 1.12rem; border: 2px solid var(--ink); border-top: 0; border-radius: 0 0 1.6rem 1.4rem; transform: perspective(3rem) rotateX(-12deg); }
+.boat-hull::before, .boat-hull::after { content: ''; position: absolute; top: .17rem; width: 1px; height: .78rem; background: var(--ink); }
+.boat-hull::before { left: .75rem; } .boat-hull::after { right: .72rem; }
 
-.animate-shatter {
-  animation: shatter 1.2s forwards cubic-bezier(0.22, 1, 0.36, 1);
-}
+.page-indicator { position: absolute; z-index: 4; left: 50%; bottom: 1.15rem; display: grid; justify-items: center; gap: .55rem; transform: translateX(-50%); }
+.page-direction { display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0; color: var(--ink-soft); border: 0; background: transparent; cursor: pointer; transition: color 220ms ease, transform 220ms ease, opacity 220ms ease; }
+.page-direction:hover:not(:disabled), .page-direction:focus-visible { color: var(--aqua); transform: translateY(.14rem); outline: none; }
+.page-direction:disabled { opacity: .22; cursor: default; }
+.page-dots { display: flex; align-items: center; gap: .65rem; }
+.page-dot { width: .34rem; height: .34rem; padding: 0; border: 0; border-radius: 50%; background: rgba(237,243,238,.42); cursor: pointer; transition: background 220ms ease, transform 300ms cubic-bezier(.19,1,.22,1); }
+.page-dot:hover, .page-dot:focus-visible { background: var(--ink); outline: none; }
+.page-dot.is-active { background: var(--aqua); transform: scale(1.22); }
+.page-dot:disabled { cursor: default; }
 
-@keyframes piece {
-  0% { transform: translate(0, 0) rotate(0) scale(1); opacity: 1; }
-  100% { 
-    transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(0); 
-    opacity: 0; 
-  }
-}
+.page-left-enter-active, .page-left-leave-active, .page-right-enter-active, .page-right-leave-active { transition: opacity 360ms ease, transform 430ms cubic-bezier(.65,0,.35,1); }
+.page-left-enter-from, .page-left-leave-to { opacity: 0; transform: translateX(-105%); }
+.page-right-enter-from, .page-right-leave-to { opacity: 0; transform: translateX(105%); }
+@keyframes boat-bob { 0%, 100% { transform: translateX(-50%) translateY(0); } 50% { transform: translateX(-50%) translateY(-.28rem); } }
+@keyframes flag-dip { 0%, 100% { transform: translateY(0); } 42% { transform: translateY(.55rem); } }
 
-.animate-piece {
-  animation: piece forwards ease-out;
+@media (max-width: 680px) {
+  .portal-stage { padding: 4.35rem 0 1rem; }
+  .guide-layout { top: 7.15rem; grid-template-columns: 1fr 1fr; gap: 0; }
+  .guide-column { overflow: visible; }
+  .guide-page { gap: .8rem; }
+  .guide-column-right .guide-page { justify-items: unsafe end; }
+  .guide-card { width: 4.65rem; min-height: 4.65rem; }
+  .guide-card.is-expanded { width: min(82vw, 20rem); z-index: 5; }
+  .guide-card-right.is-expanded { transform: translateX(min(0px, calc(50vw - min(82vw, 20rem)))); }
+  .guide-card-link { grid-template-columns: 1fr auto; gap: .55rem; min-height: 4.65rem; padding: .45rem .85rem .45rem 5.25rem; pointer-events: none; }
+  .guide-card-right .guide-card-link { grid-template-columns: auto 1fr; padding: .45rem 5.25rem .45rem .85rem; }
+  .guide-card-right .guide-copy { grid-column: 2; grid-row: 1; text-align: right; }
+  .guide-card-right .guide-arrow { grid-column: 1; grid-row: 1; transform: rotate(-90deg); }
+  .guide-card.is-expanded .guide-card-link { pointer-events: auto; }
+  .guide-card .guide-copy, .guide-card .guide-arrow { opacity: 0; transition: opacity 180ms ease 0ms; }
+  .guide-card.is-expanded .guide-copy, .guide-card.is-expanded .guide-arrow { opacity: 1; transition-delay: 180ms; }
+  .guide-icon { display: none; }
+  .guide-mobile-trigger { position: absolute; z-index: 2; top: .18rem; bottom: .18rem; display: grid; place-items: center; width: 4.25rem; padding: .15rem; color: var(--ink); border: 0; background: rgba(237,243,238,.06); cursor: pointer; overflow: hidden; }
+  .guide-card-left .guide-mobile-trigger { left: 0; }
+  .guide-card-right .guide-mobile-trigger { right: 0; }
+  .guide-title { font-size: 1rem; }
+  .guide-summary { font-size: .65rem; }
+  .boat-track { top: 68%; }
+  .page-indicator { bottom: .95rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .guide-card, .boat, .boat-flag, .page-direction, .page-dot, .page-left-enter-active, .page-left-leave-active, .page-right-enter-active, .page-right-leave-active { animation: none; transition: none; }
 }
 </style>

@@ -1,5 +1,5 @@
 {
-  "name": "faramita",
+  "name": "nobeta-portal",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -13,7 +13,6 @@
   "dependencies": {
     "@ffmpeg/ffmpeg": "^0.12.15",
     "@ffmpeg/util": "^0.12.2",
-    "@mediapipe/tasks-vision": "^0.10.32",
     "@tailwindcss/postcss": "^4.1.18",
     "lucide-vue-next": "^0.563.0",
     "markdown-it": "^14.1.1",

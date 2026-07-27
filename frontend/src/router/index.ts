@@ -19,6 +19,7 @@ const router = createRouter({
       component: Home,
       meta: {
         layout: 'public',
+        fullBleed: true,
       },
     },
     {

@@ -50,3 +50,7 @@ lerna-debug.log*
 
 # Generic dependency folders
 node_modules/
+
+# AI Helper
+tmp/
+AGENTS.md
