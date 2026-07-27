@@ -129,6 +129,186 @@ let canvasHeight = 0
 let devicePixelRatio = 1
 let reduceMotion = false
 
+type IllustrationPoint = {
+  x: number
+  y: number
+}
+
+const TRIANGLE_EDGE_LINE_COUNT = 13
+const TRIANGLE_CURVE_SEGMENTS = 80
+const OCEAN_LINE_COUNT = 15
+
+function seededUnit(seed: number) {
+  const value = Math.sin(seed * 91.733 + 17.137) * 43758.5453
+  return value - Math.floor(value)
+}
+
+function clampUnit(value: number) {
+  return Math.max(0, Math.min(1, value))
+}
+
+function drawTriangleFlow(
+  context: CanvasRenderingContext2D,
+  nodes: [IllustrationPoint, IllustrationPoint, IllustrationPoint],
+  motion: number,
+  opacityScale: number,
+  seedOffset: number,
+  biasTowardBase = false,
+) {
+  for (let edgeIndex = 0; edgeIndex < nodes.length; edgeIndex += 1) {
+    const start = nodes[edgeIndex]!
+    const end = nodes[(edgeIndex + 1) % nodes.length]!
+    const inwardNode = nodes[(edgeIndex + 2) % nodes.length]!
+    const isBaseEdge = biasTowardBase && edgeIndex === 1
+    const isSideEdge = biasTowardBase && edgeIndex !== 1
+
+    for (let lineIndex = 0; lineIndex < TRIANGLE_EDGE_LINE_COUNT; lineIndex += 1) {
+      const seed = seedOffset + edgeIndex * 17 + lineIndex * 3.71
+      const phase = seededUnit(seed) * Math.PI * 2
+      const speed = 0.42 + seededUnit(seed + 1) * 0.46
+      const tangentScale = isBaseEdge ? 1.12 : isSideEdge ? 0.68 : 1
+      const tangentDrift = (seededUnit(seed + 2) - 0.5) * 0.055 * tangentScale
+      const lobeCapacity = 1 + Math.floor(seededUnit(seed + 3) * 3)
+      let strongestDepthProbability = 0
+
+      context.beginPath()
+      for (let segment = 0; segment <= TRIANGLE_CURVE_SEGMENTS; segment += 1) {
+        const progress = segment / TRIANGLE_CURVE_SEGMENTS
+        let inwardPowerSum = 0
+
+        for (let lobeIndex = 0; lobeIndex < lobeCapacity; lobeIndex += 1) {
+          const lobeSeed = seed + 9.7 + lobeIndex * 5.13
+          const centerSpacing = (lobeIndex + 1) / (lobeCapacity + 1)
+          const center = clampUnit(centerSpacing + (seededUnit(lobeSeed) - 0.5) * 0.07)
+          const widthBase = lobeCapacity === 1 ? 0.155 : lobeCapacity === 2 ? 0.115 : 0.09
+          const width = widthBase + seededUnit(lobeSeed + 1) * 0.035
+          const lobePhase = phase + seededUnit(lobeSeed + 2) * Math.PI * 2
+          const lobeTide =
+            Math.sin(motion * (speed * (0.72 + lobeIndex * 0.16)) + lobePhase) * 0.57
+            + Math.sin(motion * (speed * 0.37) - lobePhase * 1.31) * 0.3
+            + Math.cos(motion * (speed * 1.43) + lobePhase * 0.41) * 0.13
+          const probabilityShift = isBaseEdge ? 0.14 : isSideEdge ? -0.16 : 0
+          const depthProbability = clampUnit(0.5 + lobeTide * 0.5 + probabilityShift)
+          const depthExponent = isBaseEdge ? 2.4 : isSideEdge ? 3.8 : 3.05
+          const maximumDepth = isBaseEdge ? 0.84 : isSideEdge ? 0.46 : 0.64
+          const lobeDepth = Math.pow(depthProbability, depthExponent) * maximumDepth
+          const distance = (progress - center) / width
+          const bell = Math.exp(-0.5 * distance * distance)
+          const localRipple = 1 + Math.sin(progress * Math.PI * 4 + motion * speed + lobePhase) * 0.025
+          const lobeAmount = lobeDepth * bell * localRipple
+          inwardPowerSum += Math.pow(lobeAmount, 4)
+          strongestDepthProbability = Math.max(strongestDepthProbability, depthProbability)
+        }
+
+        let inwardAmount = Math.pow(inwardPowerSum, 0.25)
+        if (segment === 0 || segment === TRIANGLE_CURVE_SEGMENTS) inwardAmount = 0
+        const endpointEnvelope = Math.sin(Math.PI * progress)
+        const handDrawnInward =
+          (
+            Math.sin(progress * Math.PI * (5 + seededUnit(seed + 21) * 3) + phase * 1.7)
+            + Math.sin(progress * Math.PI * (11 + seededUnit(seed + 22) * 4) - phase * 0.8) * 0.42
+          )
+          * endpointEnvelope
+          * (0.007 + seededUnit(seed + 23) * 0.005)
+        inwardAmount = clampUnit(inwardAmount + handDrawnInward)
+        const handDrawnTangent =
+          Math.sin(progress * Math.PI * (7 + seededUnit(seed + 24) * 4) + phase * 2.1)
+          * endpointEnvelope
+          * 0.0032
+        const alongEdge = clampUnit(
+          progress
+          + tangentDrift
+            * Math.sin(Math.PI * progress)
+            * Math.sin(motion * speed * 0.57 + phase + progress * Math.PI * 2)
+          + handDrawnTangent,
+        )
+        const edgeX = start.x + (end.x - start.x) * alongEdge
+        const edgeY = start.y + (end.y - start.y) * alongEdge
+        const x = edgeX + (inwardNode.x - edgeX) * inwardAmount
+        const y = edgeY + (inwardNode.y - edgeY) * inwardAmount
+
+        if (segment === 0) context.moveTo(x, y)
+        else context.lineTo(x, y)
+      }
+
+      const edgeWeight = 1 - strongestDepthProbability
+      context.strokeStyle = `rgba(238, 245, 240, ${(0.2 + edgeWeight * 0.17) * opacityScale})`
+      context.lineWidth =
+        (1.42 + seededUnit(seed + 4) * 0.68 + edgeWeight * 0.28)
+        * (0.82 + opacityScale * 0.18)
+      context.stroke()
+    }
+  }
+}
+
+function drawOcean(
+  context: CanvasRenderingContext2D,
+  width: number,
+  seaY: number,
+  motion: number,
+  compact: boolean,
+) {
+  const bandHeight = compact ? 8 : 10
+  const amplitudeScale = compact ? 0.78 : 1
+
+  for (let layer = 0; layer < OCEAN_LINE_COUNT; layer += 1) {
+    const seed = 311 + layer * 7.19
+    const depth = layer / (OCEAN_LINE_COUNT - 1)
+    const phase = seededUnit(seed) * Math.PI * 2
+    const direction = seededUnit(seed + 1) > 0.5 ? 1 : -1
+    const speed = 0.34 + seededUnit(seed + 2) * 0.72
+    const laneJitter = (seededUnit(seed + 3) - 0.5) * (compact ? 2 : 3)
+    const laneY = seaY + (depth - 0.5) * bandHeight + laneJitter
+    const longFrequency = 0.0052 + seededUnit(seed + 4) * 0.0043
+    const middleFrequency = 0.011 + seededUnit(seed + 5) * 0.006
+    const fineFrequency = 0.021 + seededUnit(seed + 6) * 0.008
+    const longAmplitude = (13 + seededUnit(seed + 7) * 9) * amplitudeScale
+    const middleAmplitude = (1.2 + seededUnit(seed + 8) * 1.3) * amplitudeScale
+    const fineAmplitude = (0.25 + seededUnit(seed + 9) * 0.3) * amplitudeScale
+    const crestCenter = width * (0.12 + seededUnit(seed + 10) * 0.76)
+    const crestWidth = width * (0.1 + seededUnit(seed + 11) * 0.15)
+    const crestAmplitude = (1 + seededUnit(seed + 12) * 1.2) * amplitudeScale
+    const isPrimaryRidge = layer === 5 || layer === 8
+
+    context.beginPath()
+    for (let x = -36; x <= width + 36; x += compact ? 9 : 12) {
+      const travel = motion * speed * direction
+      const longWave = Math.sin(x * longFrequency + travel + phase) * longAmplitude
+      const middleWave =
+        Math.sin(x * middleFrequency - travel * 0.61 + phase * 1.73) * middleAmplitude
+      const fineWave =
+        Math.sin(x * fineFrequency + travel * 1.31 - phase * 0.47) * fineAmplitude
+      const crestDistance = (x - crestCenter) / crestWidth
+      const crestEnvelope = Math.exp(-0.5 * crestDistance * crestDistance)
+      const localCrest =
+        Math.sin(x * (middleFrequency * 0.72) + travel * 0.83 + phase * 0.29)
+        * crestAmplitude
+        * crestEnvelope
+      const handDrawnWave =
+        (
+          Math.sin(x * (0.024 + seededUnit(seed + 15) * 0.012) + phase * 2.3 + travel * 0.18)
+          + Math.sin(x * (0.052 + seededUnit(seed + 16) * 0.016) - phase * 1.4) * 0.42
+        )
+        * (1.45 + seededUnit(seed + 17) * 1.35)
+        * amplitudeScale
+      const pointY = laneY + longWave + middleWave + fineWave + localCrest + handDrawnWave
+
+      if (x === -36) context.moveTo(x, pointY)
+      else context.lineTo(x, pointY)
+    }
+
+    const depthFade = 1 - depth * 0.38
+    const opacity = isPrimaryRidge
+      ? 0.6 * depthFade
+      : (0.22 + seededUnit(seed + 13) * 0.18) * depthFade
+    context.strokeStyle = `rgba(238, 245, 240, ${opacity})`
+    context.lineWidth = isPrimaryRidge
+      ? 2.15 + seededUnit(seed + 14) * 0.72
+      : 0.9 + seededUnit(seed + 14) * 0.95
+    context.stroke()
+  }
+}
+
 function resizeCanvas() {
   const root = pageRoot.value
   const canvas = canvasRef.value
@@ -159,57 +339,24 @@ function drawIllustration(time: number) {
   const seaY = canvasHeight * (canvasWidth < 680 ? 0.69 : 0.64)
   const mountainWidth = Math.min(canvasWidth * (canvasWidth < 680 ? 0.62 : 0.34), 520)
   const mountainTop = canvasHeight * 0.13
-  const mountainGap = canvasWidth < 680 ? 40 : 48
-  const mountainBase = seaY - mountainGap
-  const reflectionBase = seaY + mountainGap
   const reflectionApex = Math.min(canvasHeight - 18, seaY + (seaY - mountainTop))
   const triangleLeft = centerX - mountainWidth / 2
   const triangleRight = centerX + mountainWidth / 2
+  const mountainNodes: [IllustrationPoint, IllustrationPoint, IllustrationPoint] = [
+    { x: centerX, y: mountainTop },
+    { x: triangleLeft, y: seaY },
+    { x: triangleRight, y: seaY },
+  ]
+  const reflectionNodes: [IllustrationPoint, IllustrationPoint, IllustrationPoint] = [
+    { x: triangleLeft, y: seaY },
+    { x: centerX, y: reflectionApex },
+    { x: triangleRight, y: seaY },
+  ]
 
-  for (let layer = 0; layer < 13; layer += 1) {
-    const y = seaY + (layer - 5) * (canvasHeight < 680 ? 6 : 7)
-    context.beginPath()
-    for (let x = -30; x <= canvasWidth + 30; x += 16) {
-      const wave = Math.sin(x * 0.012 + motion * (0.75 + layer * 0.035) + layer) * (4 + layer * 0.28)
-      const secondary = Math.sin(x * 0.027 - motion * 0.45 + layer * 1.7) * 2.4
-      const pointY = y + wave + secondary
-      if (x === -30) context.moveTo(x, pointY)
-      else context.lineTo(x, pointY)
-    }
-    context.strokeStyle = `rgba(232, 240, 235, ${0.22 - layer * 0.009})`
-    context.lineWidth = layer === 5 ? 1.25 : 0.72
-    context.stroke()
-  }
+  drawOcean(context, canvasWidth, seaY, motion, canvasWidth < 680)
 
-  for (let line = 0; line < 30; line += 1) {
-    const progress = line / 29
-    const drift = Math.sin(motion * 1.1 + line * 1.34) * (4 + progress * 7)
-    const apexX = centerX + Math.sin(motion * 0.7 + line) * 2.5
-    const endX = triangleLeft + mountainWidth * progress + drift
-    const bend = (progress - 0.5) * 90 + Math.sin(motion + line) * 15
-
-    context.beginPath()
-    context.moveTo(apexX, mountainTop + Math.sin(line + motion) * 2)
-    context.bezierCurveTo(apexX + bend, mountainTop + (mountainBase - mountainTop) * 0.35, endX - bend * 0.55, mountainBase - (mountainBase - mountainTop) * 0.18, endX, mountainBase)
-    context.strokeStyle = `rgba(240, 245, 239, ${0.16 + (line % 5) * 0.035})`
-    context.lineWidth = line % 7 === 0 ? 1.1 : 0.65
-    context.stroke()
-
-    const reflectionStartX = triangleLeft + mountainWidth * progress - drift * 0.6
-    context.beginPath()
-    context.moveTo(reflectionStartX, reflectionBase)
-    context.bezierCurveTo(
-      reflectionStartX + bend * 0.45,
-      reflectionBase + (reflectionApex - reflectionBase) * 0.24,
-      centerX - bend * 0.7,
-      reflectionBase + (reflectionApex - reflectionBase) * 0.7,
-      apexX,
-      reflectionApex,
-    )
-    context.strokeStyle = `rgba(212, 224, 220, ${0.045 + (line % 4) * 0.014})`
-    context.lineWidth = 0.56
-    context.stroke()
-  }
+  drawTriangleFlow(context, mountainNodes, motion, 1, 11, true)
+  drawTriangleFlow(context, reflectionNodes, motion * 0.82 + 1.7, 0.48, 73)
 
   for (let particle = 0; particle < 36; particle += 1) {
     const x = (particle * 113 + Math.sin(motion * 0.6 + particle) * 18) % canvasWidth
@@ -413,7 +560,7 @@ onUnmounted(() => {
 .guide-card-link { display: grid; grid-template-columns: 5.2rem max-content 1.3rem; align-items: center; gap: .85rem; min-height: 5.35rem; padding: .24rem 1rem .24rem .24rem; color: inherit; text-decoration: none; }
 .guide-card-right .guide-card-link { padding-right: .24rem; padding-left: 1rem; }
 .guide-icon { display: grid; place-items: center; align-self: stretch; width: 5.2rem; min-height: 4.85rem; color: var(--ink); background: rgba(237,243,238,.06); overflow: hidden; }
-.guide-icon img, .guide-mobile-trigger img { width: 100%; height: 100%; object-fit: contain; }
+.guide-icon img, .guide-mobile-trigger img { width: 80%; height: 80%; object-fit: contain; }
 .guide-icon img[data-wide='true'], .guide-mobile-trigger img[data-wide='true'] { object-fit: cover; }
 .guide-copy { min-width: 0; display: grid; gap: .18rem; }
 .guide-title { overflow: hidden; font-family: Georgia, 'Times New Roman', serif; font-size: clamp(1.04rem, 1.3vw, 1.22rem); line-height: 1.1; text-overflow: ellipsis; white-space: nowrap; }
@@ -422,8 +569,8 @@ onUnmounted(() => {
 .guide-card:hover .guide-arrow, .guide-card:focus-within .guide-arrow { color: var(--aqua); transform: translate(.16rem, -.16rem); }
 .guide-mobile-trigger { display: none; }
 
-.boat-track { position: absolute; z-index: 3; top: 61.2%; left: 0; width: 100%; height: 5rem; pointer-events: none; }
-.boat { position: absolute; bottom: .2rem; width: 4.8rem; height: 4rem; transform: translateX(-50%); transition: left 920ms cubic-bezier(.19,1,.22,1); animation: boat-bob 3.8s ease-in-out infinite; }
+.boat-track { position: absolute; z-index: 3; top: 64%; left: 0; width: 100%; height: 0; pointer-events: none; }
+.boat { position: absolute; bottom: -.1rem; width: 4.8rem; height: 4rem; transform: translateX(-50%); transition: left 920ms cubic-bezier(.19,1,.22,1); animation: boat-bob 3.8s ease-in-out infinite; }
 .boat-mast { position: absolute; left: 2.36rem; top: 0; width: 1px; height: 3.15rem; background: var(--ink); }
 .boat-flag { position: absolute; top: .12rem; left: 2.42rem; display: grid; place-items: center; width: 2.1rem; height: 1.55rem; color: #05090b; background: var(--ink); clip-path: polygon(0 0, 100% 28%, 0 100%); font: 700 .7rem/1 ui-monospace, SFMono-Regular, Menlo, monospace; transition: transform 320ms cubic-bezier(.19,1,.22,1); }
 .boat-flag span { position: absolute; top: .27rem; left: .34rem; }
@@ -470,7 +617,7 @@ onUnmounted(() => {
   .guide-card-right .guide-mobile-trigger { right: 0; }
   .guide-title { font-size: 1rem; }
   .guide-summary { font-size: .65rem; }
-  .boat-track { top: 68%; }
+  .boat-track { top: 69%; }
   .page-indicator { bottom: .95rem; }
 }
 @media (prefers-reduced-motion: reduce) {
