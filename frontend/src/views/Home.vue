@@ -542,28 +542,26 @@ onUnmounted(() => {
 
 .portal-stage { position: relative; min-height: 100dvh; padding: 4.75rem 0 1rem; }
 .guide-layout { position: absolute; z-index: 2; top: clamp(7.4rem, 16vh, 9.2rem); right: 0; left: 0; display: grid; grid-template-columns: 1fr 1fr; gap: clamp(8rem, 23vw, 24rem); pointer-events: none; }
-.guide-column { min-width: 0; overflow: hidden; pointer-events: none; }
+.guide-column { min-width: 0; margin-top: -.3rem; padding-top: .3rem; overflow: hidden; pointer-events: none; }
 .guide-column-left { justify-items: start; }
 .guide-column-right { justify-items: end; }
 .guide-page { display: grid; align-content: start; gap: clamp(1rem, 2.2vh, 1.5rem); width: 100%; pointer-events: none; }
 .guide-column-right .guide-page { justify-items: end; }
-.guide-card { position: relative; width: var(--card-width); min-height: 5.35rem; color: var(--ink); border: 1px solid var(--surface-border); background: var(--surface); overflow: hidden; pointer-events: auto; transition: width 480ms cubic-bezier(.19,1,.22,1), transform 480ms cubic-bezier(.19,1,.22,1), color 350ms ease, background 350ms ease, border-color 350ms ease; }
+.guide-card { --card-lift: 0rem; position: relative; width: var(--card-width); min-height: 5.35rem; color: var(--ink); border: 1px solid color-mix(in srgb, var(--surface-border) 88%, transparent); background: linear-gradient(105deg, var(--surface-soft), transparent 42%), var(--surface); box-shadow: 0 .45rem 1.35rem color-mix(in srgb, var(--ink) 7%, transparent); overflow: hidden; pointer-events: auto; transform: translateY(var(--card-lift)); transition: width 480ms cubic-bezier(.19,1,.22,1), transform 480ms cubic-bezier(.19,1,.22,1), color 350ms ease, background 350ms ease, border-color 350ms ease, box-shadow 350ms ease; }
 .guide-card-left { border-left: 0; border-radius: 0 .25rem .58rem 0; }
 .guide-card-right { border-right: 0; border-radius: .58rem 0 0 .25rem; }
-.guide-card::before { content: ''; position: absolute; inset: .16rem; border: 1px solid var(--surface-border-soft); pointer-events: none; }
-.guide-card-left::before { left: 0; border-left: 0; border-radius: 0 .55rem .25rem 0; }
-.guide-card-right::before { right: 0; border-right: 0; border-radius: .25rem 0 0 .55rem; }
-.guide-card:hover, .guide-card:focus-within { background: var(--accent-wash); border-color: var(--aqua); }
-.guide-card-link { display: grid; grid-template-columns: 5.2rem max-content 1.3rem; align-items: center; gap: .85rem; min-height: 5.35rem; padding: .24rem 1rem .24rem .24rem; color: inherit; text-decoration: none; }
-.guide-card-right .guide-card-link { padding-right: .24rem; padding-left: 1rem; }
-.guide-icon { display: grid; place-items: center; align-self: stretch; width: 5.2rem; min-height: 4.85rem; color: var(--ink); background: var(--surface-soft); overflow: hidden; }
-.guide-icon img, .guide-mobile-trigger img { width: 80%; height: 80%; object-fit: contain; }
+.guide-card:hover, .guide-card:focus-within { --card-lift: -.16rem; background: linear-gradient(105deg, var(--accent-wash), transparent 58%), var(--surface); border-color: var(--aqua); box-shadow: 0 .72rem 1.65rem color-mix(in srgb, var(--ink) 12%, transparent); }
+.guide-card-link { position: relative; display: grid; grid-template-columns: 5.35rem minmax(0, 1fr) auto; align-items: center; gap: .7rem; min-height: 5.35rem; padding: .18rem .38rem .18rem .18rem; color: inherit; text-decoration: none; }
+.guide-card-right .guide-card-link { padding-right: .18rem; padding-left: .62rem; }
+.guide-icon { position: relative; display: grid; place-items: center; align-self: stretch; width: 5.35rem; min-height: 4.99rem; color: var(--ink); background: transparent; overflow: hidden; }
+.guide-icon img, .guide-mobile-trigger img { width: 90%; height: 90%; object-fit: contain; filter: contrast(1.03); transition: transform 420ms cubic-bezier(.19,1,.22,1), filter 320ms ease; }
 .guide-icon img[data-wide='true'], .guide-mobile-trigger img[data-wide='true'] { object-fit: cover; }
-.guide-copy { min-width: 0; display: grid; gap: .18rem; }
-.guide-title { overflow: hidden; font-family: Georgia, 'Times New Roman', serif; font-size: clamp(1.04rem, 1.3vw, 1.22rem); line-height: 1.1; text-overflow: ellipsis; white-space: nowrap; }
-.guide-summary { overflow: hidden; color: var(--ink-soft); font-size: .72rem; letter-spacing: .08em; text-overflow: ellipsis; white-space: nowrap; }
+.guide-card:hover .guide-icon img, .guide-card:focus-within .guide-icon img { transform: scale(1.045) rotate(-.35deg); filter: contrast(1.08); }
+.guide-copy { min-width: 0; display: grid; gap: .28rem; }
+.guide-title { overflow: hidden; font-family: Georgia, 'Times New Roman', serif; font-size: clamp(1.05rem, 1.3vw, 1.24rem); font-weight: 500; line-height: 1.08; letter-spacing: .015em; text-overflow: ellipsis; white-space: nowrap; }
+.guide-summary { overflow: hidden; color: var(--ink-soft); font-size: .69rem; letter-spacing: .11em; text-overflow: ellipsis; white-space: nowrap; }
 .guide-arrow { color: var(--ink-soft); transition: color 260ms ease, transform 260ms ease; }
-.guide-card:hover .guide-arrow, .guide-card:focus-within .guide-arrow { color: var(--aqua); transform: translate(.16rem, -.16rem); }
+.guide-card:hover .guide-arrow, .guide-card:focus-within .guide-arrow { color: var(--aqua); transform: translate(.12rem, -.12rem); }
 .guide-mobile-trigger { display: none; }
 
 .boat-track { position: absolute; z-index: 3; top: 64%; left: 0; width: 100%; height: 0; pointer-events: none; }
@@ -598,7 +596,8 @@ onUnmounted(() => {
   .guide-column { overflow: visible; }
   .guide-page { gap: .8rem; }
   .guide-column-right .guide-page { justify-items: unsafe end; }
-  .guide-card { width: 4.65rem; min-height: 4.65rem; }
+  .guide-card { --card-lift: 0rem; width: 4.65rem; min-height: 4.65rem; transform: none; }
+  .guide-card:hover, .guide-card:focus-within { --card-lift: 0rem; }
   .guide-card.is-expanded { width: min(82vw, 20rem); z-index: 5; }
   .guide-card-right.is-expanded { transform: translateX(min(0px, calc(50vw - min(82vw, 20rem)))); }
   .guide-card-link { grid-template-columns: 1fr auto; gap: .55rem; min-height: 4.65rem; padding: .45rem .85rem .45rem 5.25rem; pointer-events: none; }

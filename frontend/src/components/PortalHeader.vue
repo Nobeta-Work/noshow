@@ -1,15 +1,43 @@
 <script setup lang="ts">
-import { ref } from 'vue'
-import { ArrowUpRight, Github, Mail, Menu, X } from 'lucide-vue-next'
+import { onUnmounted, ref } from 'vue'
+import { ArrowUpRight, Check, Github, Mail, Menu, X } from 'lucide-vue-next'
 import ThemeToggle from '@/components/ThemeToggle.vue'
 
 const isMenuOpen = ref(false)
+const emailCopied = ref(false)
+const contactEmail = 'qw1450975458@163.com'
+let copyResetTimer: ReturnType<typeof setTimeout> | undefined
 
 const links = [
   { label: '首页', to: '/' },
   { label: '画廊', to: '/gallery' },
   { label: '管理', to: '/admin' },
 ]
+
+async function copyEmail() {
+  try {
+    await navigator.clipboard.writeText(contactEmail)
+  } catch {
+    const input = document.createElement('textarea')
+    input.value = contactEmail
+    input.setAttribute('readonly', '')
+    input.style.position = 'fixed'
+    input.style.opacity = '0'
+    document.body.appendChild(input)
+    input.select()
+    document.execCommand('copy')
+    input.remove()
+  }
+
+  emailCopied.value = true
+  isMenuOpen.value = false
+  window.clearTimeout(copyResetTimer)
+  copyResetTimer = window.setTimeout(() => {
+    emailCopied.value = false
+  }, 1800)
+}
+
+onUnmounted(() => window.clearTimeout(copyResetTimer))
 </script>
 
 <template>
@@ -43,9 +71,16 @@ const links = [
         >
           <Github :size="18" :stroke-width="1.35" />
         </a>
-        <a class="round-action desktop-action" href="mailto:qw1450975458@163.com" aria-label="发送邮件联系 Nobeta">
-          <Mail :size="18" :stroke-width="1.35" />
-        </a>
+        <button
+          type="button"
+          class="round-action desktop-action"
+          :aria-label="emailCopied ? '邮箱地址已复制' : '复制 Nobeta 邮箱地址'"
+          :title="emailCopied ? '已复制邮箱' : '复制邮箱'"
+          @click="copyEmail"
+        >
+          <Check v-if="emailCopied" :size="18" :stroke-width="1.5" />
+          <Mail v-else :size="18" :stroke-width="1.35" />
+        </button>
         <ThemeToggle variant="portal" />
         <button
           type="button"
@@ -77,10 +112,11 @@ const links = [
           <span>GitHub</span>
           <ArrowUpRight :size="16" :stroke-width="1.35" aria-hidden="true" />
         </a>
-        <a class="mobile-link" href="mailto:qw1450975458@163.com" @click="isMenuOpen = false">
-          <span>邮箱联系</span>
-          <Mail :size="16" :stroke-width="1.35" aria-hidden="true" />
-        </a>
+        <button type="button" class="mobile-link mobile-email" @click="copyEmail">
+          <span>{{ emailCopied ? '邮箱已复制' : '复制邮箱' }}</span>
+          <Check v-if="emailCopied" :size="16" :stroke-width="1.5" aria-hidden="true" />
+          <Mail v-else :size="16" :stroke-width="1.35" aria-hidden="true" />
+        </button>
       </nav>
     </Transition>
   </header>
@@ -277,6 +313,12 @@ const links = [
     font-size: 0.82rem;
     letter-spacing: 0.16em;
     text-decoration: none;
+  }
+
+  .mobile-email {
+    width: 100%;
+    background: transparent;
+    cursor: pointer;
   }
 
   .mobile-link.is-active {

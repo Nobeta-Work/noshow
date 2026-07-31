@@ -16,6 +16,6 @@ const isFullBleed = computed(() => route.meta.fullBleed === true)
       <slot />
     </main>
 
-    <Footer v-if="!isFullBleed" />
+    <Footer />
   </div>
 </template>
