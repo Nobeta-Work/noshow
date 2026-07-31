@@ -2,43 +2,23 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { ArrowDown, ArrowUpRight, Compass } from 'lucide-vue-next'
 import { getPublicGuides } from '@/api/guides'
+import { useTheme } from '@/composables/useTheme'
+import { GUIDE_PROJECTS } from '@/config/guideProjects'
 import type { GuidePublicListItem } from '@/types/guide'
 
 type PortalGuide = Pick<GuidePublicListItem, 'slug' | 'title' | 'subtitle' | 'description' | 'logoUrl'>
 
-const FALLBACK_ICON_URL = 'https://faramita.online/i/2026/07/07/4817229336bd48639830286ac148a095.png'
-
-const fallbackGuides: PortalGuide[] = [
-  { slug: 'guide', title: 'Guide', subtitle: '设计系统', description: 'Nobeta Guide', logoUrl: FALLBACK_ICON_URL },
-  { slug: 'projects', title: 'Projects', subtitle: '实验记录', description: 'Nobeta Projects', logoUrl: FALLBACK_ICON_URL },
-  { slug: 'notes', title: 'Notes', subtitle: '随手记', description: 'Nobeta Notes', logoUrl: FALLBACK_ICON_URL },
-  { slug: 'about', title: 'About', subtitle: '关于 Nobeta', description: 'About Nobeta', logoUrl: FALLBACK_ICON_URL },
-  { slug: 'archive', title: 'Archive', subtitle: '归档', description: 'Nobeta Archive', logoUrl: FALLBACK_ICON_URL },
-  { slug: 'links', title: 'Links', subtitle: '外部连接', description: 'Nobeta Links', logoUrl: FALLBACK_ICON_URL },
-  { slug: 'worlds', title: 'Worlds', subtitle: '世界与故事', description: 'Nobeta Worlds', logoUrl: FALLBACK_ICON_URL },
-  { slug: 'gallery', title: 'Gallery', subtitle: '图像收藏', description: 'Nobeta Gallery', logoUrl: FALLBACK_ICON_URL },
-  { slug: 'lab', title: 'Lab', subtitle: '试验场', description: 'Nobeta Lab', logoUrl: FALLBACK_ICON_URL },
-  { slug: 'bbs', title: 'BBS', subtitle: '交流空间', description: 'Nobeta BBS', logoUrl: FALLBACK_ICON_URL },
-  { slug: 'tools', title: 'Tools', subtitle: '工具集', description: 'Nobeta Tools', logoUrl: FALLBACK_ICON_URL },
-  { slug: 'downloads', title: 'Downloads', subtitle: '下载', description: 'Nobeta Downloads', logoUrl: FALLBACK_ICON_URL },
-  { slug: 'changelog', title: 'Changelog', subtitle: '更新记录', description: 'Nobeta Changelog', logoUrl: FALLBACK_ICON_URL },
-  { slug: 'reading', title: 'Reading', subtitle: '阅读清单', description: 'Nobeta Reading', logoUrl: FALLBACK_ICON_URL },
-  { slug: 'sketches', title: 'Sketches', subtitle: '草图', description: 'Nobeta Sketches', logoUrl: FALLBACK_ICON_URL },
-  { slug: 'friends', title: 'Friends', subtitle: '友邻', description: 'Nobeta Friends', logoUrl: FALLBACK_ICON_URL },
-  { slug: 'contact', title: 'Contact', subtitle: '联系', description: 'Contact Nobeta', logoUrl: FALLBACK_ICON_URL },
-  { slug: 'status', title: 'Status', subtitle: '状态', description: 'Nobeta Status', logoUrl: FALLBACK_ICON_URL },
-]
-
 const pageRoot = ref<HTMLElement | null>(null)
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 const viewportWidth = ref(1440)
-const guides = ref<PortalGuide[]>([])
+const guides = ref<PortalGuide[]>([...GUIDE_PROJECTS])
 const activePage = ref(0)
 const flagPage = ref(1)
 const isTransitioning = ref(false)
 const expandedMobileRows = ref<Record<number, 'left' | 'right'>>({})
+const { isDark } = useTheme()
 
-const guideItems = computed(() => guides.value.length ? guides.value : fallbackGuides)
+const guideItems = computed(() => guides.value)
 const visibleCount = computed(() => viewportWidth.value < 680 ? 3 : viewportWidth.value < 1080 ? 4 : 6)
 const pageCount = computed(() => Math.max(1, Math.ceil(guideItems.value.length / visibleCount.value)))
 const pageItems = computed(() => guideItems.value.slice(activePage.value * visibleCount.value, activePage.value * visibleCount.value + visibleCount.value))
@@ -57,7 +37,7 @@ async function loadGuides() {
   try {
     guides.value = await getPublicGuides()
   } catch {
-    guides.value = []
+    guides.value = [...GUIDE_PROJECTS]
   }
 }
 
@@ -153,6 +133,7 @@ function drawTriangleFlow(
   motion: number,
   opacityScale: number,
   seedOffset: number,
+  lineColor: string,
   biasTowardBase = false,
 ) {
   for (let edgeIndex = 0; edgeIndex < nodes.length; edgeIndex += 1) {
@@ -232,7 +213,7 @@ function drawTriangleFlow(
       }
 
       const edgeWeight = 1 - strongestDepthProbability
-      context.strokeStyle = `rgba(238, 245, 240, ${(0.2 + edgeWeight * 0.17) * opacityScale})`
+      context.strokeStyle = `rgba(${lineColor}, ${(0.2 + edgeWeight * 0.17) * opacityScale})`
       context.lineWidth =
         (1.42 + seededUnit(seed + 4) * 0.68 + edgeWeight * 0.28)
         * (0.82 + opacityScale * 0.18)
@@ -247,6 +228,7 @@ function drawOcean(
   seaY: number,
   motion: number,
   compact: boolean,
+  lineColor: string,
 ) {
   const bandHeight = compact ? 8 : 10
   const amplitudeScale = compact ? 0.78 : 1
@@ -301,7 +283,7 @@ function drawOcean(
     const opacity = isPrimaryRidge
       ? 0.6 * depthFade
       : (0.22 + seededUnit(seed + 13) * 0.18) * depthFade
-    context.strokeStyle = `rgba(238, 245, 240, ${opacity})`
+    context.strokeStyle = `rgba(${lineColor}, ${opacity})`
     context.lineWidth = isPrimaryRidge
       ? 2.15 + seededUnit(seed + 14) * 0.72
       : 0.9 + seededUnit(seed + 14) * 0.95
@@ -335,6 +317,7 @@ function drawIllustration(time: number) {
   context.lineJoin = 'round'
 
   const motion = reduceMotion ? 0 : time * 0.00042
+  const lineColor = isDark.value ? '238, 245, 240' : '31, 42, 41'
   const centerX = canvasWidth * 0.5
   const seaY = canvasHeight * (canvasWidth < 680 ? 0.69 : 0.64)
   const mountainWidth = Math.min(canvasWidth * (canvasWidth < 680 ? 0.62 : 0.34), 520)
@@ -353,17 +336,17 @@ function drawIllustration(time: number) {
     { x: triangleRight, y: seaY },
   ]
 
-  drawOcean(context, canvasWidth, seaY, motion, canvasWidth < 680)
+  drawOcean(context, canvasWidth, seaY, motion, canvasWidth < 680, lineColor)
 
-  drawTriangleFlow(context, mountainNodes, motion, 1, 11, true)
-  drawTriangleFlow(context, reflectionNodes, motion * 0.82 + 1.7, 0.48, 73)
+  drawTriangleFlow(context, mountainNodes, motion, 1, 11, lineColor, true)
+  drawTriangleFlow(context, reflectionNodes, motion * 0.82 + 1.7, 0.48, 73, lineColor)
 
   for (let particle = 0; particle < 36; particle += 1) {
     const x = (particle * 113 + Math.sin(motion * 0.6 + particle) * 18) % canvasWidth
     const y = (particle * 47 + Math.cos(motion * 0.4 + particle) * 14) % (seaY - 20)
     context.beginPath()
     context.arc(x, y, particle % 7 === 0 ? 1.35 : 0.7, 0, Math.PI * 2)
-    context.fillStyle = `rgba(232, 240, 235, ${0.18 + (particle % 4) * 0.05})`
+    context.fillStyle = `rgba(${lineColor}, ${0.18 + (particle % 4) * 0.05})`
     context.fill()
   }
 }
@@ -378,6 +361,10 @@ watch(pageCount, (count) => {
     activePage.value = Math.max(0, count - 1)
     flagPage.value = activePage.value + 1
   }
+})
+
+watch(isDark, () => {
+  if (reduceMotion) drawIllustration(performance.now())
 })
 
 onMounted(() => {
@@ -525,23 +512,33 @@ onUnmounted(() => {
 
 <style scoped>
 .nobeta-home {
-  --ink: #edf3ee;
-  --ink-soft: rgba(237, 243, 238, 0.58);
-  --ink-faint: rgba(237, 243, 238, 0.3);
-  --aqua: #7fe6e0;
+  --ink: var(--portal-ink);
+  --ink-soft: var(--portal-ink-soft);
+  --ink-faint: var(--portal-ink-faint);
+  --aqua: var(--portal-accent);
+  --surface: var(--portal-surface);
+  --surface-soft: var(--portal-surface-soft);
+  --surface-border: var(--portal-border);
+  --surface-border-soft: var(--portal-border-soft);
+  --accent-wash: var(--portal-accent-wash);
+  --flag-ink: var(--portal-flag-ink);
+  --dot: var(--portal-dot);
+  --noise-opacity: var(--portal-noise-opacity);
+  --noise-blend: var(--portal-noise-blend);
   position: relative;
   min-height: 100dvh;
   overflow: hidden;
   isolation: isolate;
   color: var(--ink);
-  background: radial-gradient(circle at 50% 34%, rgba(47, 74, 75, 0.17), transparent 34%), #05090b;
+  background: var(--portal-home-background);
   outline: none;
+  transition: color 350ms ease, background 350ms ease;
 }
 
 .map-illustration,
 .paper-noise { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .map-illustration { z-index: -2; }
-.paper-noise { z-index: -1; opacity: 0.16; mix-blend-mode: screen; background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.18'/%3E%3C/svg%3E"); }
+.paper-noise { z-index: -1; opacity: var(--noise-opacity); mix-blend-mode: var(--noise-blend); background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.18'/%3E%3C/svg%3E"); }
 
 .portal-stage { position: relative; min-height: 100dvh; padding: 4.75rem 0 1rem; }
 .guide-layout { position: absolute; z-index: 2; top: clamp(7.4rem, 16vh, 9.2rem); right: 0; left: 0; display: grid; grid-template-columns: 1fr 1fr; gap: clamp(8rem, 23vw, 24rem); pointer-events: none; }
@@ -550,16 +547,16 @@ onUnmounted(() => {
 .guide-column-right { justify-items: end; }
 .guide-page { display: grid; align-content: start; gap: clamp(1rem, 2.2vh, 1.5rem); width: 100%; pointer-events: none; }
 .guide-column-right .guide-page { justify-items: end; }
-.guide-card { position: relative; width: var(--card-width); min-height: 5.35rem; color: var(--ink); border: 1px solid rgba(237, 243, 238, .72); background: rgba(5, 9, 11, .32); overflow: hidden; pointer-events: auto; transition: width 480ms cubic-bezier(.19,1,.22,1), transform 480ms cubic-bezier(.19,1,.22,1), background 260ms ease, border-color 260ms ease; }
+.guide-card { position: relative; width: var(--card-width); min-height: 5.35rem; color: var(--ink); border: 1px solid var(--surface-border); background: var(--surface); overflow: hidden; pointer-events: auto; transition: width 480ms cubic-bezier(.19,1,.22,1), transform 480ms cubic-bezier(.19,1,.22,1), color 350ms ease, background 350ms ease, border-color 350ms ease; }
 .guide-card-left { border-left: 0; border-radius: 0 .25rem .58rem 0; }
 .guide-card-right { border-right: 0; border-radius: .58rem 0 0 .25rem; }
-.guide-card::before { content: ''; position: absolute; inset: .16rem; border: 1px solid rgba(237, 243, 238, .2); pointer-events: none; }
+.guide-card::before { content: ''; position: absolute; inset: .16rem; border: 1px solid var(--surface-border-soft); pointer-events: none; }
 .guide-card-left::before { left: 0; border-left: 0; border-radius: 0 .55rem .25rem 0; }
 .guide-card-right::before { right: 0; border-right: 0; border-radius: .25rem 0 0 .55rem; }
-.guide-card:hover, .guide-card:focus-within { background: rgba(127, 230, 224, .07); border-color: var(--aqua); }
+.guide-card:hover, .guide-card:focus-within { background: var(--accent-wash); border-color: var(--aqua); }
 .guide-card-link { display: grid; grid-template-columns: 5.2rem max-content 1.3rem; align-items: center; gap: .85rem; min-height: 5.35rem; padding: .24rem 1rem .24rem .24rem; color: inherit; text-decoration: none; }
 .guide-card-right .guide-card-link { padding-right: .24rem; padding-left: 1rem; }
-.guide-icon { display: grid; place-items: center; align-self: stretch; width: 5.2rem; min-height: 4.85rem; color: var(--ink); background: rgba(237,243,238,.06); overflow: hidden; }
+.guide-icon { display: grid; place-items: center; align-self: stretch; width: 5.2rem; min-height: 4.85rem; color: var(--ink); background: var(--surface-soft); overflow: hidden; }
 .guide-icon img, .guide-mobile-trigger img { width: 80%; height: 80%; object-fit: contain; }
 .guide-icon img[data-wide='true'], .guide-mobile-trigger img[data-wide='true'] { object-fit: cover; }
 .guide-copy { min-width: 0; display: grid; gap: .18rem; }
@@ -572,7 +569,7 @@ onUnmounted(() => {
 .boat-track { position: absolute; z-index: 3; top: 64%; left: 0; width: 100%; height: 0; pointer-events: none; }
 .boat { position: absolute; bottom: -.1rem; width: 4.8rem; height: 4rem; transform: translateX(-50%); transition: left 920ms cubic-bezier(.19,1,.22,1); animation: boat-bob 3.8s ease-in-out infinite; }
 .boat-mast { position: absolute; left: 2.36rem; top: 0; width: 1px; height: 3.15rem; background: var(--ink); }
-.boat-flag { position: absolute; top: .12rem; left: 2.42rem; display: grid; place-items: center; width: 2.1rem; height: 1.55rem; color: #05090b; background: var(--ink); clip-path: polygon(0 0, 100% 28%, 0 100%); font: 700 .7rem/1 ui-monospace, SFMono-Regular, Menlo, monospace; transition: transform 320ms cubic-bezier(.19,1,.22,1); }
+.boat-flag { position: absolute; top: .12rem; left: 2.42rem; display: grid; place-items: center; width: 2.1rem; height: 1.55rem; color: var(--flag-ink); background: var(--ink); clip-path: polygon(0 0, 100% 28%, 0 100%); font: 700 .7rem/1 ui-monospace, SFMono-Regular, Menlo, monospace; transition: color 350ms ease, background 350ms ease, transform 320ms cubic-bezier(.19,1,.22,1); }
 .boat-flag span { position: absolute; top: .27rem; left: .34rem; }
 .is-transitioning .boat-flag { animation: flag-dip 680ms cubic-bezier(.19,1,.22,1); }
 .boat-hull { position: absolute; bottom: .1rem; left: .2rem; width: 4.35rem; height: 1.12rem; border: 2px solid var(--ink); border-top: 0; border-radius: 0 0 1.6rem 1.4rem; transform: perspective(3rem) rotateX(-12deg); }
@@ -584,7 +581,7 @@ onUnmounted(() => {
 .page-direction:hover:not(:disabled), .page-direction:focus-visible { color: var(--aqua); transform: translateY(.14rem); outline: none; }
 .page-direction:disabled { opacity: .22; cursor: default; }
 .page-dots { display: flex; align-items: center; gap: .65rem; }
-.page-dot { width: .34rem; height: .34rem; padding: 0; border: 0; border-radius: 50%; background: rgba(237,243,238,.42); cursor: pointer; transition: background 220ms ease, transform 300ms cubic-bezier(.19,1,.22,1); }
+.page-dot { width: .34rem; height: .34rem; padding: 0; border: 0; border-radius: 50%; background: var(--dot); cursor: pointer; transition: background 220ms ease, transform 300ms cubic-bezier(.19,1,.22,1); }
 .page-dot:hover, .page-dot:focus-visible { background: var(--ink); outline: none; }
 .page-dot.is-active { background: var(--aqua); transform: scale(1.22); }
 .page-dot:disabled { cursor: default; }
@@ -612,7 +609,7 @@ onUnmounted(() => {
   .guide-card .guide-copy, .guide-card .guide-arrow { opacity: 0; transition: opacity 180ms ease 0ms; }
   .guide-card.is-expanded .guide-copy, .guide-card.is-expanded .guide-arrow { opacity: 1; transition-delay: 180ms; }
   .guide-icon { display: none; }
-  .guide-mobile-trigger { position: absolute; z-index: 2; top: .18rem; bottom: .18rem; display: grid; place-items: center; width: 4.25rem; padding: .15rem; color: var(--ink); border: 0; background: rgba(237,243,238,.06); cursor: pointer; overflow: hidden; }
+  .guide-mobile-trigger { position: absolute; z-index: 2; top: .18rem; bottom: .18rem; display: grid; place-items: center; width: 4.25rem; padding: .15rem; color: var(--ink); border: 0; background: var(--surface-soft); cursor: pointer; overflow: hidden; }
   .guide-card-left .guide-mobile-trigger { left: 0; }
   .guide-card-right .guide-mobile-trigger { right: 0; }
   .guide-title { font-size: 1rem; }

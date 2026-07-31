@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { ArrowUpRight, Github, Mail, Menu, X } from 'lucide-vue-next'
+import ThemeToggle from '@/components/ThemeToggle.vue'
 
 const isMenuOpen = ref(false)
 
@@ -17,7 +18,7 @@ const links = [
       <RouterLink to="/" class="brand" aria-label="Nobeta 首页" @click="isMenuOpen = false">
         <span class="brand-name">Nobeta</span>
         <span class="brand-divider">/</span>
-        <span class="brand-caption">Personal portal</span>
+        <span class="brand-caption">Stephen.Nobeta</span>
       </RouterLink>
 
       <nav class="desktop-nav" aria-label="主导航">
@@ -45,6 +46,7 @@ const links = [
         <a class="round-action desktop-action" href="mailto:qw1450975458@163.com" aria-label="发送邮件联系 Nobeta">
           <Mail :size="18" :stroke-width="1.35" />
         </a>
+        <ThemeToggle variant="portal" />
         <button
           type="button"
           class="round-action menu-action"
@@ -86,15 +88,28 @@ const links = [
 
 <style scoped>
 .portal-header {
+  --header-ink: var(--portal-ink);
+  --header-muted: var(--portal-ink-soft);
+  --header-faint: var(--portal-ink-faint);
+  --header-border: color-mix(in srgb, var(--portal-ink) 26%, transparent);
+  --header-action: color-mix(in srgb, var(--portal-ink) 82%, transparent);
+  --header-action-border: color-mix(in srgb, var(--portal-ink) 50%, transparent);
+  --header-accent: var(--portal-accent);
+  --header-focus: color-mix(in srgb, var(--portal-accent) 18%, transparent);
+  --header-mobile-border: color-mix(in srgb, var(--portal-ink) 18%, transparent);
+  --header-mobile-rule: color-mix(in srgb, var(--portal-ink) 11%, transparent);
+  --header-bg: var(--portal-header-bg);
+  --header-mobile-bg: var(--portal-header-mobile-bg);
   position: fixed;
   inset: 0 0 auto;
   z-index: 60;
   height: 4.75rem;
-  color: #edf3ee;
-  border-bottom: 1px solid rgba(237, 243, 238, 0.38);
-  background: rgba(5, 9, 11, 0.82);
+  color: var(--header-ink);
+  border-bottom: 1px solid var(--header-border);
+  background: var(--header-bg);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
+  transition: color 350ms ease, border-color 350ms ease, background 350ms ease;
 }
 
 .header-inner {
@@ -123,12 +138,12 @@ const links = [
 }
 
 .brand-divider {
-  color: rgba(237, 243, 238, 0.38);
+  color: var(--header-faint);
   font-weight: 300;
 }
 
 .brand-caption {
-  color: rgba(237, 243, 238, 0.56);
+  color: var(--header-muted);
   font-size: 0.69rem;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -145,7 +160,7 @@ const links = [
   display: inline-flex;
   align-items: center;
   position: relative;
-  color: rgba(237, 243, 238, 0.56);
+  color: var(--header-muted);
   font-size: 0.86rem;
   letter-spacing: 0.16em;
   text-decoration: none;
@@ -159,7 +174,7 @@ const links = [
   bottom: 0.75rem;
   left: 0;
   height: 1px;
-  background: #7fe6e0;
+  background: var(--header-accent);
   transform: scaleX(0);
   transform-origin: left;
   transition: transform 360ms cubic-bezier(0.19, 1, 0.22, 1);
@@ -168,7 +183,7 @@ const links = [
 .nav-link:hover,
 .nav-link:focus-visible,
 .nav-link.is-active {
-  color: #edf3ee;
+  color: var(--header-ink);
 }
 
 .nav-link.is-active::after {
@@ -186,8 +201,8 @@ const links = [
   place-items: center;
   width: 2.45rem;
   height: 2.45rem;
-  color: rgba(237, 243, 238, 0.82);
-  border: 1px solid rgba(237, 243, 238, 0.58);
+  color: var(--header-action);
+  border: 1px solid var(--header-action-border);
   border-radius: 50%;
   background: transparent;
   cursor: pointer;
@@ -197,13 +212,13 @@ const links = [
 
 .round-action:hover,
 .round-action:focus-visible {
-  color: #7fe6e0;
-  border-color: #7fe6e0;
+  color: var(--header-accent);
+  border-color: var(--header-accent);
   transform: translateY(-0.1rem);
 }
 
 .round-action:focus-visible {
-  box-shadow: 0 0 0 3px rgba(127, 230, 224, 0.18);
+  box-shadow: 0 0 0 3px var(--header-focus);
 }
 
 .round-action:active {
@@ -248,8 +263,8 @@ const links = [
   .mobile-nav {
     display: grid;
     padding: 0.7rem 1rem 1rem;
-    border-bottom: 1px solid rgba(237, 243, 238, 0.28);
-    background: rgba(5, 9, 11, 0.96);
+    border-bottom: 1px solid var(--header-mobile-border);
+    background: var(--header-mobile-bg);
   }
 
   .mobile-link {
@@ -257,15 +272,15 @@ const links = [
     align-items: center;
     justify-content: space-between;
     padding: 0.86rem 0.2rem;
-    color: rgba(237, 243, 238, 0.62);
-    border-bottom: 1px solid rgba(237, 243, 238, 0.12);
+    color: var(--header-muted);
+    border-bottom: 1px solid var(--header-mobile-rule);
     font-size: 0.82rem;
     letter-spacing: 0.16em;
     text-decoration: none;
   }
 
   .mobile-link.is-active {
-    color: #7fe6e0;
+    color: var(--header-accent);
   }
 }
 

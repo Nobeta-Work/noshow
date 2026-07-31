@@ -1,78 +1,50 @@
-﻿import worldsLogo from '@/assets/icons/worlds-logo.png'
-import bbsLogo from '@/assets/icons/bbs-logo.png'
-import worldsIntroMarkdown from '@/content/WORLDS.md?raw'
+import defaultGuideIcon from '@/assets/icons/pic.png'
+import type { GuidePublicDetail } from '@/types/guide'
 
-export interface GuideProject {
-  id: number
-  slug: string
-  title: string
-  subtitle: string
-  iconPath: string
-  description: string
-  mainExternalUrl: string
-  mainLinkLabel: string
-  secondaryExternalUrl: string | null
-  secondaryLinkLabel: string | null
-  downloadUrl: string | null
-  downloadLabel: string | null
-  webVersionUrl: string | null
-  webVersionLabel: string | null
-  markdownContent: string
-}
+type GuideProjectDefinition = Pick<GuidePublicDetail, 'slug' | 'title' | 'subtitle' | 'description'>
 
-export const GUIDE_PROJECTS: GuideProject[] = [
-  {
-    id: 1,
-    slug: 'worlds',
-    title: '彼岸世界',
-    subtitle: 'Faramita Worlds',
-    iconPath: worldsLogo,
-    description: '沉浸式 AI 驱动的世界叙事系统',
-    mainExternalUrl: 'https://github.com/Nobeta-Work/faramita-worlds/releases/latest',
-    mainLinkLabel: 'Github⭐',
-    secondaryExternalUrl: 'https://github.com/Nobeta-Work/faramita-worlds',
-    secondaryLinkLabel: 'Github⭐',
-    downloadUrl: '/downloads/Faramita%20Worlds%20Setup.exe',
-    downloadLabel: '下载 Faramita Worlds 安装包',
-    webVersionUrl: 'https://github.com/Nobeta-Work/faramita-worlds',
-    webVersionLabel: 'Github⭐',
-    markdownContent: worldsIntroMarkdown,
-  },
-  {
-    id: 2,
-    slug: 'bbs',
-    title: '彼岸论坛',
-    subtitle: 'Faramita BBS',
-    iconPath: bbsLogo,
-    description: '云笔记 / 论坛项目',
-    mainExternalUrl: 'http://faramita.online/bbs',
-    mainLinkLabel: '论坛链接',
-    secondaryExternalUrl: 'https://github.com/Nobeta-Work/faramita-bbs',
-    secondaryLinkLabel: 'Github⭐',
-    downloadUrl: 'http://faramita.online/bbs',
-    downloadLabel: '论坛链接',
-    webVersionUrl: 'https://github.com/Nobeta-Work/faramita-bbs',
-    webVersionLabel: 'Github⭐',
-    markdownContent: '# Faramita BBS\n线上云笔记 / 论坛项目\n当前版本 v0.2.0',
-  },
-  {
-    id: 3,
-    slug: 'gallery',
-    title: '彼岸画廊',
-    subtitle: 'Faramita Gallery',
-    iconPath: '/i/2026/04/07/683a751fbeea4fdfa9cea466bd99b83.webp',
-    description: '一站式图床个人图床平台',
-    mainExternalUrl: '/gallery',
-    mainLinkLabel: '前往彼岸画廊',
+// 纯前端部署时只需维护这里；其余公共 Guide 字段会自动补齐。
+const GUIDE_PROJECT_DEFINITIONS: GuideProjectDefinition[] = [
+  { slug: 'guide', title: 'Guide', subtitle: '设计系统', description: 'Nobeta Guide' },
+  { slug: 'projects', title: 'Projects', subtitle: '实验记录', description: 'Nobeta Projects' },
+  { slug: 'notes', title: 'Notes', subtitle: '随手记', description: 'Nobeta Notes' },
+  { slug: 'about', title: 'About', subtitle: '关于 Nobeta', description: 'About Nobeta' },
+  { slug: 'archive', title: 'Archive', subtitle: '归档', description: 'Nobeta Archive' },
+  { slug: 'links', title: 'Links', subtitle: '外部连接', description: 'Nobeta Links' },
+  { slug: 'worlds', title: 'Worlds', subtitle: '世界与故事', description: 'Nobeta Worlds' },
+  { slug: 'gallery', title: 'Gallery', subtitle: '图像收藏', description: 'Nobeta Gallery' },
+  { slug: 'lab', title: 'Lab', subtitle: '试验场', description: 'Nobeta Lab' },
+  { slug: 'bbs', title: 'BBS', subtitle: '交流空间', description: 'Nobeta BBS' },
+  { slug: 'tools', title: 'Tools', subtitle: '工具集', description: 'Nobeta Tools' },
+  { slug: 'downloads', title: 'Downloads', subtitle: '下载', description: 'Nobeta Downloads' },
+  { slug: 'changelog', title: 'Changelog', subtitle: '更新记录', description: 'Nobeta Changelog' },
+  { slug: 'reading', title: 'Reading', subtitle: '阅读清单', description: 'Nobeta Reading' },
+  { slug: 'sketches', title: 'Sketches', subtitle: '草图', description: 'Nobeta Sketches' },
+  { slug: 'friends', title: 'Friends', subtitle: '友邻', description: 'Nobeta Friends' },
+  { slug: 'contact', title: 'Contact', subtitle: '联系', description: 'Contact Nobeta' },
+  { slug: 'status', title: 'Status', subtitle: '状态', description: 'Nobeta Status' },
+]
+
+export const GUIDE_PROJECTS: GuidePublicDetail[] = GUIDE_PROJECT_DEFINITIONS.map(
+  (guide, index) => ({
+    ...guide,
+    logoUrl: defaultGuideIcon,
+    mainActionType: null,
+    mainExternalUrl: null,
+    mainFileId: null,
+    mainLinkLabel: null,
+    secondaryActionType: null,
     secondaryExternalUrl: null,
+    secondaryFileId: null,
     secondaryLinkLabel: null,
-    downloadUrl: '/gallery',
-    downloadLabel: '前往彼岸画廊',
+    downloadUrl: null,
+    downloadLabel: null,
     webVersionUrl: null,
     webVersionLabel: null,
-    markdownContent: '# Faramita Gallery\n为个人提供便携、权限校验的自用图床服务。',
-  },
-]
+    sortOrder: index,
+    markdownContent: `# ${guide.title}\n\n${guide.description}`,
+  }),
+)
 
 export const getGuideProjectBySlug = (slug: string) => {
   return GUIDE_PROJECTS.find((project) => project.slug === slug)

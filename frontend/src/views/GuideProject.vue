@@ -3,6 +3,7 @@ import MarkdownIt from 'markdown-it'
 import { computed, ref, watch } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
 import { getPublicGuideDetail } from '@/api/guides'
+import { getGuideProjectBySlug } from '@/config/guideProjects'
 import { ApiError } from '@/types/api'
 import type { GuidePublicDetail } from '@/types/guide'
 
@@ -40,7 +41,12 @@ async function loadProject() {
   try {
     project.value = await getPublicGuideDetail(currentSlug.value)
   } catch (error) {
-    project.value = null
+    const fallbackProject = getGuideProjectBySlug(currentSlug.value)
+    project.value = fallbackProject ?? null
+
+    if (fallbackProject) {
+      return
+    }
 
     if (error instanceof ApiError && error.status === 404) {
       notFound.value = true

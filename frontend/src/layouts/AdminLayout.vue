@@ -19,7 +19,7 @@ async function handleLogout() {
 
 <template>
   <div class="min-h-screen flex flex-col">
-    <header class="sticky top-0 z-50 border-b border-black/5 dark:border-white/10 bg-white/90 dark:bg-[#080b10]/92 backdrop-blur-xl">
+    <header class="app-section-header sticky top-0 z-50 backdrop-blur-xl">
       <div class="max-w-7xl mx-auto px-6 py-4 flex items-center justify-between gap-4">
         <div class="flex items-center gap-6 md:gap-8">
           <RouterLink to="/" class="group cursor-pointer block">
@@ -63,3 +63,11 @@ async function handleLogout() {
     </main>
   </div>
 </template>
+
+<style scoped>
+.app-section-header {
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--surface-glass);
+  transition: color 350ms ease, border-color 350ms ease, background 350ms ease;
+}
+</style>
