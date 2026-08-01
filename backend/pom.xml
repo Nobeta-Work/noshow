@@ -11,11 +11,11 @@
         <relativePath/>
     </parent>
 
-    <groupId>online.faramita</groupId>
-    <artifactId>faramita-backend</artifactId>
+    <groupId>cn.nobeta</groupId>
+    <artifactId>noshow</artifactId>
     <version>0.2.0</version>
-    <name>faramita-backend</name>
-    <description>Faramita backend for GUIDE management</description>
+    <name>noshow</name>
+    <description>Noshow backend for GUIDE management</description>
 
     <properties>
         <java.version>21</java.version>
@@ -64,6 +64,7 @@
     </dependencies>
 
     <build>
+        <finalName>noshow</finalName>
         <plugins>
             <plugin>
                 <groupId>org.springframework.boot</groupId>

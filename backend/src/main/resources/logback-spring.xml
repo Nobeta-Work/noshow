@@ -2,7 +2,7 @@
 <configuration>
     <include resource="org/springframework/boot/logging/logback/defaults.xml"/>
 
-    <property name="LOG_FILE" value="${LOG_FILE:-${LOG_PATH:-${java.io.tmpdir:-/tmp}}/faramita.log}"/>
+    <property name="LOG_FILE" value="${LOG_FILE:-${LOG_PATH:-${java.io.tmpdir:-/tmp}}/noshow.log}"/>
 
     <appender name="CONSOLE" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>
@@ -23,9 +23,9 @@
         </encoder>
     </appender>
 
-    <logger name="online.faramita.backend" level="DEBUG"/>
-    <logger name="online.faramita.backend.media" level="DEBUG"/>
-    <logger name="online.faramita.backend.media.mapper" level="DEBUG"/>
+    <logger name="cn.nobeta.backend" level="DEBUG"/>
+    <logger name="cn.nobeta.backend.media" level="DEBUG"/>
+    <logger name="cn.nobeta.backend.media.mapper" level="DEBUG"/>
 
     <root level="INFO">
         <appender-ref ref="CONSOLE"/>

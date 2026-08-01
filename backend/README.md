@@ -1,6 +1,6 @@
-# faramita-backend
+# noshow
 
-Spring Boot + MyBatis backend for Faramita GUIDE management.
+Spring Boot + MyBatis backend for Noshow GUIDE management.
 
 This folder only contains the backend service.
 
@@ -30,7 +30,7 @@ mvn spring-boot:run "-Dspring-boot.run.profiles=dev"
 Production:
 
 ```powershell
-java -jar target/faramita-backend-0.2.0.jar --spring.profiles.active=prod
+java -jar target/noshow.jar --spring.profiles.active=prod
 ```
 
 ## Database
@@ -38,7 +38,7 @@ java -jar target/faramita-backend-0.2.0.jar --spring.profiles.active=prod
 Execute:
 
 ```powershell
-mysql -h localhost -P 3306 -u root -p < .\sql\01_schema.sql
+mysql -h localhost -P 3306 -u root -p < ..\infra\mysql\init.sql
 ```
 
 Admin initialization:

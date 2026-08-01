@@ -1,4 +1,4 @@
-USE faramita;
+USE noshow;
 
 INSERT INTO admin_user (
     username,

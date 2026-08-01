@@ -27,7 +27,7 @@ const leftItems = computed(() => pageItems.value.slice(0, splitIndex.value))
 const rightItems = computed(() => pageItems.value.slice(splitIndex.value))
 const pageProgress = computed(() => pageCount.value <= 1 ? 0 : activePage.value / (pageCount.value - 1))
 const boatStyle = computed(() => ({ left: `${15 + pageProgress.value * 70}%` }))
-const currentPageLabel = computed(() => String(flagPage.value).padStart(2, '0'))
+const currentPageLabel = computed(() => String(flagPage.value))
 
 let transitionTimer: number | undefined
 let flagTimer: number | undefined
@@ -63,9 +63,12 @@ function estimateTextUnits(value: string) {
 }
 
 function cardWidthStyle(guide: PortalGuide) {
-  const summary = guide.subtitle || guide.description
-  const contentUnits = Math.max(estimateTextUnits(guide.title) * 1.15, estimateTextUnits(summary) * 0.72)
-  const width = Math.min(31, Math.max(15.5, 12.6 + contentUnits * 0.7))
+  const headingUnits = estimateTextUnits(guide.title) * 1.08
+    + estimateTextUnits(guide.subtitle ?? '') * 0.72
+    + (guide.subtitle ? 1.1 : 0)
+  const descriptionUnits = estimateTextUnits(guide.description) * 0.66
+  const contentUnits = Math.max(headingUnits, descriptionUnits)
+  const width = Math.min(31, Math.max(15.5, 12.2 + contentUnits * 0.72))
   return { '--card-width': `${width}rem` }
 }
 
@@ -433,8 +436,11 @@ onUnmounted(() => {
                     <Compass v-else :size="25" :stroke-width="1.2" />
                   </span>
                   <span class="guide-copy">
-                    <span class="guide-title">{{ guide.title }}</span>
-                    <span class="guide-summary">{{ guide.subtitle || guide.description }}</span>
+                    <span class="guide-heading">
+                      <span class="guide-title">{{ guide.title }}</span>
+                      <span v-if="guide.subtitle" class="guide-subtitle">{{ guide.subtitle }}</span>
+                    </span>
+                    <span class="guide-description">{{ guide.description }}</span>
                   </span>
                   <ArrowUpRight class="guide-arrow" :size="19" :stroke-width="1.2" aria-hidden="true" />
                 </RouterLink>
@@ -469,8 +475,11 @@ onUnmounted(() => {
                     <Compass v-else :size="25" :stroke-width="1.2" />
                   </span>
                   <span class="guide-copy">
-                    <span class="guide-title">{{ guide.title }}</span>
-                    <span class="guide-summary">{{ guide.subtitle || guide.description }}</span>
+                    <span class="guide-heading">
+                      <span class="guide-title">{{ guide.title }}</span>
+                      <span v-if="guide.subtitle" class="guide-subtitle">{{ guide.subtitle }}</span>
+                    </span>
+                    <span class="guide-description">{{ guide.description }}</span>
                   </span>
                   <ArrowUpRight class="guide-arrow" :size="19" :stroke-width="1.2" aria-hidden="true" />
                 </RouterLink>
@@ -482,15 +491,20 @@ onUnmounted(() => {
 
       <div class="boat-track" aria-hidden="true">
         <div class="boat" :style="boatStyle">
-          <div class="boat-flag"><span>{{ currentPageLabel }}</span></div>
-          <div class="boat-mast"></div>
-          <div class="boat-hull"></div>
+          <div class="boat-drawing">
+            <div class="boat-flag"><span>{{ currentPageLabel }}</span></div>
+            <div class="boat-mast"></div>
+            <div class="boat-hull">
+              <span class="boat-fold boat-fold-left"></span>
+              <span class="boat-fold boat-fold-right"></span>
+            </div>
+          </div>
         </div>
       </div>
 
       <nav class="page-indicator" aria-label="分页导航">
         <button type="button" class="page-direction" :disabled="activePage === pageCount - 1 || isTransitioning" aria-label="下一页" @click="goNext">
-          <ArrowDown :size="21" :stroke-width="1.25" />
+          <ArrowDown :size="23" :stroke-width="1.4" />
         </button>
         <div class="page-dots">
           <button
@@ -557,38 +571,55 @@ onUnmounted(() => {
 .guide-icon img, .guide-mobile-trigger img { width: 90%; height: 90%; object-fit: contain; filter: contrast(1.03); transition: transform 420ms cubic-bezier(.19,1,.22,1), filter 320ms ease; }
 .guide-icon img[data-wide='true'], .guide-mobile-trigger img[data-wide='true'] { object-fit: cover; }
 .guide-card:hover .guide-icon img, .guide-card:focus-within .guide-icon img { transform: scale(1.045) rotate(-.35deg); filter: contrast(1.08); }
-.guide-copy { min-width: 0; display: grid; gap: .28rem; }
+.guide-copy { min-width: 0; display: grid; gap: .3rem; }
+.guide-heading { display: flex; align-items: baseline; gap: .52rem; min-width: 0; white-space: nowrap; }
 .guide-title { overflow: hidden; font-family: Georgia, 'Times New Roman', serif; font-size: clamp(1.05rem, 1.3vw, 1.24rem); font-weight: 500; line-height: 1.08; letter-spacing: .015em; text-overflow: ellipsis; white-space: nowrap; }
-.guide-summary { overflow: hidden; color: var(--ink-soft); font-size: .69rem; letter-spacing: .11em; text-overflow: ellipsis; white-space: nowrap; }
+.guide-subtitle { flex: 0 1 auto; overflow: hidden; color: var(--ink-soft); font-size: .66rem; line-height: 1.2; letter-spacing: .09em; text-overflow: ellipsis; white-space: nowrap; }
+.guide-description { overflow: hidden; color: var(--ink-soft); font-size: .67rem; line-height: 1.25; letter-spacing: .055em; text-overflow: ellipsis; white-space: nowrap; }
 .guide-arrow { color: var(--ink-soft); transition: color 260ms ease, transform 260ms ease; }
 .guide-card:hover .guide-arrow, .guide-card:focus-within .guide-arrow { color: var(--aqua); transform: translate(.12rem, -.12rem); }
 .guide-mobile-trigger { display: none; }
 
 .boat-track { position: absolute; z-index: 3; top: 64%; left: 0; width: 100%; height: 0; pointer-events: none; }
-.boat { position: absolute; bottom: -.1rem; width: 4.8rem; height: 4rem; transform: translateX(-50%); transition: left 920ms cubic-bezier(.19,1,.22,1); animation: boat-bob 3.8s ease-in-out infinite; }
-.boat-mast { position: absolute; left: 2.36rem; top: 0; width: 1px; height: 3.15rem; background: var(--ink); }
-.boat-flag { position: absolute; top: .12rem; left: 2.42rem; display: grid; place-items: center; width: 2.1rem; height: 1.55rem; color: var(--flag-ink); background: var(--ink); clip-path: polygon(0 0, 100% 28%, 0 100%); font: 700 .7rem/1 ui-monospace, SFMono-Regular, Menlo, monospace; transition: color 350ms ease, background 350ms ease, transform 320ms cubic-bezier(.19,1,.22,1); }
-.boat-flag span { position: absolute; top: .27rem; left: .34rem; }
+.boat { position: absolute; bottom: -.12rem; width: 6.35rem; height: 5.05rem; transform: translateX(-50%); transition: left 920ms cubic-bezier(.19,1,.22,1); animation: boat-bob 3.8s ease-in-out infinite; }
+.boat-drawing { position: absolute; bottom: 0; left: 50%; width: 5.2rem; height: 4.25rem; transform-origin: 50% 92%; animation: boat-rock 5.2s ease-in-out infinite; will-change: transform; }
+.boat-mast { position: absolute; left: 2.48rem; top: .04rem; width: 1px; height: 3.34rem; background: var(--ink); box-shadow: 1.5px 0 0 color-mix(in srgb, var(--ink) 34%, transparent); transform: rotate(-.65deg); transform-origin: bottom; }
+.boat-flag { position: absolute; top: .14rem; left: 2.5rem; display: grid; place-items: center; width: 2.18rem; height: 1.52rem; color: var(--ink); background: var(--ink); clip-path: polygon(0 0, 100% 27%, 0 100%); filter: drop-shadow(1px .5px 0 color-mix(in srgb, var(--ink) 38%, transparent)); font: 700 .72rem/1 ui-monospace, SFMono-Regular, Menlo, monospace; transform: rotate(.7deg); transform-origin: left center; transition: color 350ms ease, background 350ms ease, transform 320ms cubic-bezier(.19,1,.22,1); }
+.boat-flag::before { content: ''; position: absolute; inset: 1.5px 2px 1.5px 1px; background: var(--flag-ink); clip-path: polygon(0 0, 100% 29%, 0 100%); transform: rotate(-.4deg); }
+.boat-flag span { position: absolute; z-index: 1; top: .27rem; left: .4rem; }
 .is-transitioning .boat-flag { animation: flag-dip 680ms cubic-bezier(.19,1,.22,1); }
-.boat-hull { position: absolute; bottom: .1rem; left: .2rem; width: 4.35rem; height: 1.12rem; border: 2px solid var(--ink); border-top: 0; border-radius: 0 0 1.6rem 1.4rem; transform: perspective(3rem) rotateX(-12deg); }
-.boat-hull::before, .boat-hull::after { content: ''; position: absolute; top: .17rem; width: 1px; height: .78rem; background: var(--ink); }
-.boat-hull::before { left: .75rem; } .boat-hull::after { right: .72rem; }
+.boat-hull { position: absolute; bottom: .08rem; left: .08rem; width: 5rem; height: 1.48rem; border: 1.5px solid var(--ink); border-top-width: 1px; border-radius: 0 0 42% 36% / 0 0 78% 70%; background: var(--ink); clip-path: polygon(1% 6%, 99% 0, 82% 76%, 64% 100%, 30% 94%, 8% 64%); transform: rotate(-.55deg) perspective(3rem) rotateX(-9deg); overflow: hidden; }
+.boat-hull::before { content: ''; position: absolute; top: .14rem; right: 8%; left: 8%; height: 1px; background: var(--flag-ink); opacity: .82; transform: rotate(-1deg); }
+.boat-hull::after { content: ''; position: absolute; top: .18rem; left: 50%; width: 1px; height: 1.08rem; background: var(--flag-ink); opacity: .7; transform: rotate(17deg); transform-origin: top center; }
+.boat-fold { position: absolute; top: .2rem; width: 1px; height: 1.06rem; background: var(--flag-ink); opacity: .66; transform-origin: top center; }
+.boat-fold-left { left: 50%; transform: rotate(30deg); }
+.boat-fold-right { left: 50%; transform: rotate(-28deg); }
 
-.page-indicator { position: absolute; z-index: 4; left: 50%; bottom: 1.15rem; display: grid; justify-items: center; gap: .55rem; transform: translateX(-50%); }
-.page-direction { display: grid; place-items: center; width: 2rem; height: 2rem; padding: 0; color: var(--ink-soft); border: 0; background: transparent; cursor: pointer; transition: color 220ms ease, transform 220ms ease, opacity 220ms ease; }
+.page-indicator { position: absolute; z-index: 4; left: 50%; bottom: 1.15rem; display: grid; justify-items: center; gap: .68rem; transform: translateX(-50%); }
+.page-direction { position: relative; display: grid; place-items: center; width: 3.3rem; height: 2.35rem; padding: 0; color: var(--ink); border: 0; background: transparent; cursor: pointer; transition: color 220ms ease, transform 220ms ease, opacity 220ms ease; }
+.page-direction::before, .page-direction::after { content: ''; position: absolute; top: 50%; width: .3rem; height: .3rem; background: var(--ink-faint); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); transform: translateY(-50%); transition: background 220ms ease, transform 260ms cubic-bezier(.19,1,.22,1); }
+.page-direction::before { left: .28rem; }
+.page-direction::after { right: .28rem; }
 .page-direction:hover:not(:disabled), .page-direction:focus-visible { color: var(--aqua); transform: translateY(.14rem); outline: none; }
-.page-direction:disabled { opacity: .22; cursor: default; }
-.page-dots { display: flex; align-items: center; gap: .65rem; }
-.page-dot { width: .34rem; height: .34rem; padding: 0; border: 0; border-radius: 50%; background: var(--dot); cursor: pointer; transition: background 220ms ease, transform 300ms cubic-bezier(.19,1,.22,1); }
+.page-direction:hover:not(:disabled)::before, .page-direction:focus-visible::before { background: var(--aqua); transform: translate(-.12rem, -50%) scale(1.08); }
+.page-direction:hover:not(:disabled)::after, .page-direction:focus-visible::after { background: var(--aqua); transform: translate(.12rem, -50%) scale(1.08); }
+.page-direction:focus-visible { outline: 1px solid var(--aqua); outline-offset: .12rem; }
+.page-direction:disabled { opacity: .3; cursor: default; }
+.page-dots { display: flex; align-items: center; gap: .72rem; min-height: 1rem; }
+.page-dots::before, .page-dots::after { content: ''; width: .52rem; height: 1px; background: var(--ink-faint); transform: rotate(-4deg); }
+.page-dots::after { transform: rotate(4deg); }
+.page-dot { width: .42rem; height: .42rem; padding: 0; border: 0; border-radius: 50%; background: var(--dot); cursor: pointer; transition: background 220ms ease, box-shadow 260ms ease, transform 300ms cubic-bezier(.19,1,.22,1); }
 .page-dot:hover, .page-dot:focus-visible { background: var(--ink); outline: none; }
-.page-dot.is-active { background: var(--aqua); transform: scale(1.22); }
+.page-dot:focus-visible { box-shadow: 0 0 0 .2rem var(--accent-wash); }
+.page-dot.is-active { background: var(--aqua); box-shadow: 0 0 0 .22rem var(--accent-wash); transform: scale(1.28); }
 .page-dot:disabled { cursor: default; }
 
 .page-left-enter-active, .page-left-leave-active, .page-right-enter-active, .page-right-leave-active { transition: opacity 360ms ease, transform 430ms cubic-bezier(.65,0,.35,1); }
 .page-left-enter-from, .page-left-leave-to { opacity: 0; transform: translateX(-105%); }
 .page-right-enter-from, .page-right-leave-to { opacity: 0; transform: translateX(105%); }
-@keyframes boat-bob { 0%, 100% { transform: translateX(-50%) translateY(0); } 50% { transform: translateX(-50%) translateY(-.28rem); } }
-@keyframes flag-dip { 0%, 100% { transform: translateY(0); } 42% { transform: translateY(.55rem); } }
+@keyframes boat-bob { 0%, 100% { transform: translateX(-50%) translateY(.06rem); } 48% { transform: translateX(-50%) translateY(-.48rem); } 76% { transform: translateX(-50%) translateY(-.12rem); } }
+@keyframes boat-rock { 0%, 100% { transform: translateX(calc(-50% - .12rem)) scale(1.2) rotate(-2deg) skewX(-.42deg); } 27% { transform: translateX(calc(-50% + .08rem)) scale(1.2) rotate(1.05deg) skewX(.25deg); } 58% { transform: translateX(calc(-50% + .14rem)) scale(1.2) rotate(2.3deg) skewX(.52deg); } 82% { transform: translateX(calc(-50% - .08rem)) scale(1.2) rotate(-1.15deg) skewX(-.28deg); } }
+@keyframes flag-dip { 0%, 100% { transform: translateY(0) rotate(.7deg); } 42% { transform: translateY(.55rem) rotate(-.8deg); } }
 
 @media (max-width: 680px) {
   .portal-stage { padding: 4.35rem 0 1rem; }
@@ -603,6 +634,7 @@ onUnmounted(() => {
   .guide-card-link { grid-template-columns: 1fr auto; gap: .55rem; min-height: 4.65rem; padding: .45rem .85rem .45rem 5.25rem; pointer-events: none; }
   .guide-card-right .guide-card-link { grid-template-columns: auto 1fr; padding: .45rem 5.25rem .45rem .85rem; }
   .guide-card-right .guide-copy { grid-column: 2; grid-row: 1; text-align: right; }
+  .guide-card-right .guide-heading { justify-content: flex-end; }
   .guide-card-right .guide-arrow { grid-column: 1; grid-row: 1; transform: rotate(-90deg); }
   .guide-card.is-expanded .guide-card-link { pointer-events: auto; }
   .guide-card .guide-copy, .guide-card .guide-arrow { opacity: 0; transition: opacity 180ms ease 0ms; }
@@ -612,11 +644,12 @@ onUnmounted(() => {
   .guide-card-left .guide-mobile-trigger { left: 0; }
   .guide-card-right .guide-mobile-trigger { right: 0; }
   .guide-title { font-size: 1rem; }
-  .guide-summary { font-size: .65rem; }
+  .guide-subtitle { font-size: .61rem; }
+  .guide-description { font-size: .62rem; }
   .boat-track { top: 69%; }
   .page-indicator { bottom: .95rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .guide-card, .boat, .boat-flag, .page-direction, .page-dot, .page-left-enter-active, .page-left-leave-active, .page-right-enter-active, .page-right-leave-active { animation: none; transition: none; }
+  .guide-card, .boat, .boat-drawing, .boat-flag, .page-direction, .page-dot, .page-left-enter-active, .page-left-leave-active, .page-right-enter-active, .page-right-leave-active { animation: none; transition: none; }
 }
 </style>

@@ -2,7 +2,7 @@
 <!DOCTYPE mapper
     PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
     "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
-<mapper namespace="online.faramita.backend.auth.mapper.AdminUserMapper">
+<mapper namespace="cn.nobeta.backend.auth.mapper.AdminUserMapper">
 
     <select id="countAll" resultType="long">
         SELECT COUNT(1)

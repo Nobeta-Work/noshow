@@ -1,7 +1,7 @@
 -- v0.4.0: 对齐生产数据库结构
 -- 在 01_schema.sql 和 02_seed_admin.sql 基础上执行
 
-USE faramita;
+USE noshow;
 
 -- ============================================================
 -- 1. gallery_image 变更

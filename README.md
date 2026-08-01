@@ -1,8 +1,7 @@
-# Nobeta Portal
+# Noshow
 
-Nobeta Portal 是 Nobeta 的个人门户网站：用一个可维护的入口集中展示作品、实验、随笔、画廊与外部链接。
+Noshow 是一个个人门户网站项目：用一个可维护的入口集中展示作品、实验、随笔、画廊与外部链接。
 
-首页以动态海图为核心视觉：线条山体横跨海面及倒影，小船沿分页航线移动，左右两侧的 GUIDE 卡片由后台内容自动生成。它不是通用导航模板，而是 Nobeta 的长期个人索引。
 
 当前仓库已经包含：
 
@@ -415,3 +414,9 @@ spring:
 那这份 README 就完成了它最重要的任务。
 
 如果你愿意继续完善它，优先保持“个人门户”定位：公开页面服务于 Nobeta 的内容表达，后台负责让这些内容能够长期维护。
+
+---
+
+## 后端 Docker Compose
+
+`infra/docker/docker-compose.backend.yml` 只负责启动同目录下的 `noshow.jar`，不会编译后端或启动数据库。请先执行 Maven `package`，再将产物手动重命名为 `noshow.jar` 并移动到 `infra/docker/`，最后在该目录执行 `docker compose -f docker-compose.backend.yml up -d`。

@@ -1,4 +1,4 @@
-faramita:
+noshow:
   server:
     port: 8081
   session:
@@ -7,11 +7,20 @@ faramita:
       secure: true
       same-site: lax
   datasource:
-    url: jdbc:mysql://127.0.0.1:3306/faramita_prod?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
-    username: faramita_user
+    url: jdbc:mysql://127.0.0.1:3306/noshow?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+    username: noshow
     password: change_me
   cors:
-    allowed-origins: https://your-domain.example.com
+    allowed-origins: https://nobeta.cn
+  storage:
+    root-path: /data/noshow
+  upload:
+    hard-max-file-size: 500MB
+    hard-max-request-size: 500MB
+    image-max-file-size-mb: 30
+    file-max-file-size-mb: 500
+    image-allowed-extensions: jpg,jpeg,png,gif,webp,bmp
+    file-allowed-extensions: exe,msi,zip,7z,rar,pdf,apk
   init-admin:
     enabled: true
     username: admin

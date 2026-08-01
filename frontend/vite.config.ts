@@ -8,6 +8,9 @@ export default defineConfig({
   plugins: [
     vue(),
   ],
+  optimizeDeps: {
+    exclude: ['@jsquash/webp', '@jsquash/webp/encode'],
+  },
   server: {
     proxy: {
       '/api': {

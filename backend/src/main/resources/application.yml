@@ -1,52 +1,52 @@
 spring:
   application:
-    name: faramita-backend
+    name: noshow
   profiles:
     active: dev
   datasource:
-    url: ${faramita.datasource.url}
-    username: ${faramita.datasource.username}
-    password: ${faramita.datasource.password}
+    url: ${noshow.datasource.url}
+    username: ${noshow.datasource.username}
+    password: ${noshow.datasource.password}
     driver-class-name: com.mysql.cj.jdbc.Driver
   jackson:
     time-zone: Asia/Shanghai
     date-format: yyyy-MM-dd HH:mm:ss
   servlet:
     multipart:
-      max-file-size: ${faramita.upload.hard-max-file-size}
-      max-request-size: ${faramita.upload.hard-max-request-size}
+      max-file-size: ${noshow.upload.hard-max-file-size}
+      max-request-size: ${noshow.upload.hard-max-request-size}
 
 server:
-  port: ${faramita.server.port}
+  port: ${noshow.server.port}
   servlet:
     session:
       cookie:
-        http-only: ${faramita.session.cookie.http-only}
-        secure: ${faramita.session.cookie.secure}
-        same-site: ${faramita.session.cookie.same-site}
+        http-only: ${noshow.session.cookie.http-only}
+        secure: ${noshow.session.cookie.secure}
+        same-site: ${noshow.session.cookie.same-site}
 
 mybatis:
   mapper-locations: classpath*:mapper/**/*.xml
-  type-aliases-package: online.faramita.backend.auth.model,online.faramita.backend.guide.model,online.faramita.backend.media.model
+  type-aliases-package: cn.nobeta.backend.auth.model,cn.nobeta.backend.guide.model,cn.nobeta.backend.media.model
   configuration:
     map-underscore-to-camel-case: true
 
 app:
   cors:
-    allowed-origins: ${faramita.cors.allowed-origins}
+    allowed-origins: ${noshow.cors.allowed-origins}
   storage:
-    root-path: ${faramita.storage.root-path}
+    root-path: ${noshow.storage.root-path}
   upload:
-    image-allowed-extensions: ${faramita.upload.image-allowed-extensions}
-    file-allowed-extensions: ${faramita.upload.file-allowed-extensions}
-    image-max-file-size-mb: ${faramita.upload.image-max-file-size-mb}
-    file-max-file-size-mb: ${faramita.upload.file-max-file-size-mb}
+    image-allowed-extensions: ${noshow.upload.image-allowed-extensions}
+    file-allowed-extensions: ${noshow.upload.file-allowed-extensions}
+    image-max-file-size-mb: ${noshow.upload.image-max-file-size-mb}
+    file-max-file-size-mb: ${noshow.upload.file-max-file-size-mb}
   init-admin:
-    enabled: ${faramita.init-admin.enabled}
-    username: ${faramita.init-admin.username}
-    password: ${faramita.init-admin.password}
-    display-name: ${faramita.init-admin.display-name}
+    enabled: ${noshow.init-admin.enabled}
+    username: ${noshow.init-admin.username}
+    password: ${noshow.init-admin.password}
+    display-name: ${noshow.init-admin.display-name}
 
 logging:
   level:
-    online.faramita.backend: ${faramita.logging.level}
+    cn.nobeta.backend: ${noshow.logging.level}

@@ -16,8 +16,8 @@
 
 @layer base {
   :root {
-    --bg-primary: #f1efe8;
-    --bg-secondary: #f7f5ee;
+    --bg-primary: white;
+    --bg-secondary: white;
     --text-primary: #1f2a29;
     --text-secondary: rgba(31, 42, 41, 0.68);
     --text-tertiary: rgba(31, 42, 41, 0.46);
@@ -25,26 +25,26 @@
     --border-hover: rgba(31, 42, 41, 0.18);
     --shadow-soft: 0 4px 20px -2px rgba(31, 42, 41, 0.08);
     --accent-color: #147b78;
-    --surface-glass: rgba(247, 245, 238, 0.82);
-    --surface-solid: #f7f5ee;
-    --surface-control: rgba(247, 245, 238, 0.9);
+    --surface-glass: white;
+    --surface-solid: #ffffff;
+    --surface-control: white;
     --surface-hover: rgba(31, 42, 41, 0.06);
     --portal-ink: #1f2a29;
     --portal-ink-soft: rgba(31, 42, 41, 0.62);
     --portal-ink-faint: rgba(31, 42, 41, 0.3);
     --portal-accent: #147b78;
-    --portal-surface: rgba(247, 245, 238, 0.48);
+    --portal-surface: white;
     --portal-surface-soft: rgba(31, 42, 41, 0.055);
     --portal-border: rgba(31, 42, 41, 0.58);
     --portal-border-soft: rgba(31, 42, 41, 0.2);
     --portal-accent-wash: rgba(20, 123, 120, 0.08);
-    --portal-flag-ink: #f2efe6;
+    --portal-flag-ink: white;
     --portal-dot: rgba(31, 42, 41, 0.4);
     --portal-noise-opacity: 0.1;
     --portal-noise-blend: multiply;
-    --portal-home-background: radial-gradient(circle at 50% 34%, rgba(62, 106, 102, 0.09), transparent 36%), #f1efe8;
-    --portal-header-bg: rgba(241, 239, 232, 0.86);
-    --portal-header-mobile-bg: rgba(241, 239, 232, 0.97);
+    --portal-home-background: radial-gradient(circle at 50% 34%, rgba(62, 106, 102, 0.035), transparent 40%), #ffffff;
+    --portal-header-bg: white;
+    --portal-header-mobile-bg: white;
     --transition-duration: 0.5s;
     --transition-ease: cubic-bezier(0.4, 0, 0.2, 1);
   }

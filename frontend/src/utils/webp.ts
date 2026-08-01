@@ -1,52 +1,50 @@
-import { FFmpeg } from '@ffmpeg/ffmpeg'
-import { fetchFile, toBlobURL } from '@ffmpeg/util'
-
-const ffmpeg = new FFmpeg()
-let loadPromise: Promise<void> | null = null
-
-async function ensureLoaded() {
-  if (ffmpeg.loaded) {
-    return
-  }
-
-  if (!loadPromise) {
-    loadPromise = (async () => {
-      const base = 'https://unpkg.com/@ffmpeg/core@0.12.9/dist/umd'
-      await ffmpeg.load({
-        coreURL: await toBlobURL(`${base}/ffmpeg-core.js`, 'text/javascript'),
-        wasmURL: await toBlobURL(`${base}/ffmpeg-core.wasm`, 'application/wasm'),
-        workerURL: await toBlobURL(`${base}/ffmpeg-core.worker.js`, 'text/javascript'),
-      })
-    })()
-  }
-
-  await loadPromise
-}
+import encode from '@jsquash/webp/encode'
 
 function guessOutputName(inputName: string) {
   const base = inputName.replace(/\.[^.]+$/, '')
   return `${base || 'image'}.webp`
 }
 
-export async function convertImageToWebp(file: File) {
-  await ensureLoaded()
-
-  const inputName = file.name || 'image'
-  const outputName = guessOutputName(inputName)
-  const inputBytes = await fetchFile(file)
-
-  await ffmpeg.writeFile(inputName, inputBytes)
-  await ffmpeg.exec(['-i', inputName, '-c:v', 'libwebp', '-quality', '90', '-loop', '0', outputName])
-  const output = await ffmpeg.readFile(outputName)
-
-  await ffmpeg.deleteFile(inputName).catch(() => {})
-  await ffmpeg.deleteFile(outputName).catch(() => {})
-
-  if (typeof output === 'string') {
-    throw new Error('FFmpeg returned text data for a WebP image')
+async function imageDataFromFile(file: File) {
+  if (typeof createImageBitmap === 'function') {
+    const bitmap = await createImageBitmap(file)
+    const canvas = document.createElement('canvas')
+    canvas.width = bitmap.width
+    canvas.height = bitmap.height
+    const context = canvas.getContext('2d', { willReadFrequently: true })
+    if (!context) throw new Error('Canvas 2D context is unavailable')
+    context.drawImage(bitmap, 0, 0)
+    bitmap.close()
+    return context.getImageData(0, 0, canvas.width, canvas.height)
   }
 
-  const bytes = output
-  const copiedBytes = Uint8Array.from(bytes)
-  return new File([copiedBytes], outputName, { type: 'image/webp' })
+  const objectUrl = URL.createObjectURL(file)
+  try {
+    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const element = new Image()
+      element.onload = () => resolve(element)
+      element.onerror = () => reject(new Error('Unable to decode the image'))
+      element.src = objectUrl
+    })
+    const canvas = document.createElement('canvas')
+    canvas.width = image.naturalWidth
+    canvas.height = image.naturalHeight
+    const context = canvas.getContext('2d', { willReadFrequently: true })
+    if (!context) throw new Error('Canvas 2D context is unavailable')
+    context.drawImage(image, 0, 0)
+    return context.getImageData(0, 0, canvas.width, canvas.height)
+  } finally {
+    URL.revokeObjectURL(objectUrl)
+  }
+}
+
+export async function convertImageToWebp(file: File) {
+  const imageData = await imageDataFromFile(file)
+  const bytes = await encode(imageData, { quality: 90, method: 4 })
+  const outputName = guessOutputName(file.name || 'image')
+
+  return new File([bytes], outputName, {
+    type: 'image/webp',
+    lastModified: file.lastModified,
+  })
 }
