@@ -2,20 +2,27 @@ import { request } from '@/api/http'
 import type {
   GalleryImageListItem,
   GalleryImageUploadResponse,
+  CursorPage,
   StoredFileListItem,
   StoredFileUploadResponse,
 } from '@/types/media'
 
-export function getAdminFiles() {
-  return request<StoredFileListItem[]>('/api/admin/files')
+function pageQuery(cursor?: number | null, limit = 24) {
+  const params = new URLSearchParams({ limit: String(limit) })
+  if (cursor != null) params.set('cursor', String(cursor))
+  return params.toString()
 }
 
-export function getAdminImages() {
-  return request<GalleryImageListItem[]>('/api/admin/images')
+export function getAdminFiles(cursor?: number | null, limit = 32) {
+  return request<CursorPage<StoredFileListItem>>(`/api/admin/files?${pageQuery(cursor, limit)}`)
 }
 
-export function getPublicGalleryImages() {
-  return request<GalleryImageListItem[]>('/api/public/gallery-images')
+export function getAdminImages(cursor?: number | null, limit = 32) {
+  return request<CursorPage<GalleryImageListItem>>(`/api/admin/images?${pageQuery(cursor, limit)}`)
+}
+
+export function getPublicGalleryImages(cursor?: number | null, limit = 24) {
+  return request<CursorPage<GalleryImageListItem>>(`/api/public/gallery-images?${pageQuery(cursor, limit)}`)
 }
 
 export async function uploadAdminFile(file: File) {

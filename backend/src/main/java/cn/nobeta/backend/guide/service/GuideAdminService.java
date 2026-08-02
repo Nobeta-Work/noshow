@@ -1,6 +1,7 @@
 package cn.nobeta.backend.guide.service;
 
 import cn.nobeta.backend.auth.security.AdminUserPrincipal;
+import cn.nobeta.backend.common.enums.GuideStatus;
 import cn.nobeta.backend.common.exception.BusinessException;
 import cn.nobeta.backend.guide.dto.GuideAdminDetailResponse;
 import cn.nobeta.backend.guide.dto.GuideAdminListItemResponse;
@@ -15,9 +16,6 @@ import java.util.List;
 
 @Service
 public class GuideAdminService {
-
-    private static final String ACTION_EXTERNAL_URL = "EXTERNAL_URL";
-    private static final String ACTION_FILE = "FILE";
 
     private final GuideProjectMapper guideProjectMapper;
 
@@ -72,59 +70,41 @@ public class GuideAdminService {
     }
 
     private void applyRequest(GuideProject project, GuideUpsertRequest request) {
-        String slug = normalizeRequired(request.slug());
-        String title = normalizeRequired(request.title());
-        String subtitle = normalizeNullable(request.subtitle());
-        String description = normalizeRequired(request.description());
-        String logoUrl = normalizeNullable(request.logoUrl());
-        String markdownContent = normalizeRequired(request.markdownContent());
+        boolean redirect = request.status() == GuideStatus.REDIRECT;
+        String mainUrl = normalizeNullable(request.mainUrl());
+        String markdownContent = normalizeNullable(request.markdownContent());
 
-        String mainExternalUrl = firstNonBlank(request.mainExternalUrl(), request.downloadUrl());
-        if (mainExternalUrl == null) {
-            throw new BusinessException(HttpStatus.BAD_REQUEST, "MAIN_URL_REQUIRED", "mainExternalUrl cannot be empty");
+        if (redirect && mainUrl == null) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "MAIN_URL_REQUIRED", "mainUrl is required for REDIRECT guides");
+        }
+        if (!redirect && markdownContent == null) {
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "MARKDOWN_REQUIRED", "markdownContent is required unless status is REDIRECT");
         }
 
-        String downloadUrl = firstNonBlank(request.downloadUrl(), mainExternalUrl);
-        String mainLinkLabel = firstNonBlank(request.mainLinkLabel(), request.downloadLabel());
-        String downloadLabel = firstNonBlank(request.downloadLabel(), mainLinkLabel);
-
-        String secondaryExternalUrl = firstNonBlank(request.secondaryExternalUrl(), request.webVersionUrl());
-        String webVersionUrl = firstNonBlank(request.webVersionUrl(), secondaryExternalUrl);
-        String secondaryLinkLabel = firstNonBlank(request.secondaryLinkLabel(), request.webVersionLabel());
-        String webVersionLabel = firstNonBlank(request.webVersionLabel(), secondaryLinkLabel);
-
-        project.setSlug(slug);
-        project.setTitle(title);
-        project.setSubtitle(subtitle);
-        project.setDescription(description);
-        project.setLogoUrl(logoUrl);
-        project.setMarkdownContent(markdownContent);
-        project.setMainActionType(resolveActionType(request.mainActionType(), mainExternalUrl, request.mainFileId()));
-        project.setMainExternalUrl(mainExternalUrl);
-        project.setMainFileId(request.mainFileId());
-        project.setMainLinkLabel(mainLinkLabel);
-        project.setSecondaryActionType(resolveActionType(request.secondaryActionType(), secondaryExternalUrl, request.secondaryFileId()));
-        project.setSecondaryExternalUrl(secondaryExternalUrl);
-        project.setSecondaryFileId(request.secondaryFileId());
-        project.setSecondaryLinkLabel(secondaryLinkLabel);
-        project.setDownloadUrl(downloadUrl);
-        project.setDownloadLabel(downloadLabel);
-        project.setWebVersionUrl(webVersionUrl);
-        project.setWebVersionLabel(webVersionLabel);
+        project.setSlug(normalizeRequired(request.slug()));
+        project.setTitle(normalizeRequired(request.title()));
+        project.setSubtitle(normalizeNullable(request.subtitle()));
+        project.setDescription(normalizeRequired(request.description()));
+        project.setLogoUrl(normalizeNullable(request.logoUrl()));
+        project.setMainUrl(mainUrl);
+        project.setMainLabel(redirect ? null : normalizeNullable(request.mainLabel()));
+        project.setSubUrl(redirect ? null : normalizeNullable(request.subUrl()));
+        project.setSubLabel(redirect ? null : normalizeNullable(request.subLabel()));
+        project.setMarkdownContent(redirect ? null : markdownContent);
         project.setStatus(request.status());
         project.setSortOrder(defaultSortOrder(request.sortOrder()));
     }
 
     private void ensureSlugUnique(String slug, Long excludeId) {
         if (guideProjectMapper.countBySlugExcludingId(normalizeRequired(slug), excludeId) > 0) {
-            throw new BusinessException(HttpStatus.BAD_REQUEST, "SLUG_ALREADY_EXISTS", "slug 已存在");
+            throw new BusinessException(HttpStatus.BAD_REQUEST, "SLUG_ALREADY_EXISTS", "slug already exists");
         }
     }
 
     private GuideProject requireById(Long id) {
         GuideProject project = guideProjectMapper.findById(id);
         if (project == null) {
-            throw new BusinessException(HttpStatus.NOT_FOUND, "GUIDE_NOT_FOUND", "GUIDE 不存在");
+            throw new BusinessException(HttpStatus.NOT_FOUND, "GUIDE_NOT_FOUND", "GUIDE does not exist");
         }
         return project;
     }
@@ -137,19 +117,11 @@ public class GuideAdminService {
             project.getSubtitle(),
             project.getDescription(),
             project.getLogoUrl(),
+            project.getMainUrl(),
+            project.getMainLabel(),
+            project.getSubUrl(),
+            project.getSubLabel(),
             project.getMarkdownContent(),
-            project.getMainActionType(),
-            project.getMainExternalUrl(),
-            project.getMainFileId(),
-            project.getMainLinkLabel(),
-            project.getSecondaryActionType(),
-            project.getSecondaryExternalUrl(),
-            project.getSecondaryFileId(),
-            project.getSecondaryLinkLabel(),
-            project.getDownloadUrl(),
-            project.getDownloadLabel(),
-            project.getWebVersionUrl(),
-            project.getWebVersionLabel(),
             project.getStatus(),
             project.getSortOrder(),
             project.getCreatedBy(),
@@ -172,37 +144,13 @@ public class GuideAdminService {
         return trimmed.isEmpty() ? null : trimmed;
     }
 
-    private String firstNonBlank(String... values) {
-        for (String value : values) {
-            String normalized = normalizeNullable(value);
-            if (normalized != null) {
-                return normalized;
-            }
-        }
-        return null;
-    }
-
-    private String resolveActionType(String requestedType, String url, Long fileId) {
-        String normalizedType = normalizeNullable(requestedType);
-        if (normalizedType != null) {
-            return normalizedType;
-        }
-        if (url != null) {
-            return ACTION_EXTERNAL_URL;
-        }
-        if (fileId != null) {
-            return ACTION_FILE;
-        }
-        return null;
-    }
-
     private Integer defaultSortOrder(Integer sortOrder) {
         return sortOrder == null ? 0 : sortOrder;
     }
 
     private void requirePrincipal(AdminUserPrincipal principal) {
         if (principal == null) {
-            throw new BusinessException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "请先登录");
+            throw new BusinessException(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED", "Please sign in first");
         }
     }
 }

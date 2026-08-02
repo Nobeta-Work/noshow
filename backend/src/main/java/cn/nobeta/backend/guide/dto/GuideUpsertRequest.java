@@ -1,12 +1,12 @@
 package cn.nobeta.backend.guide.dto;
 
+import cn.nobeta.backend.common.enums.GuideStatus;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
-import cn.nobeta.backend.common.enums.GuideStatus;
 
 public record GuideUpsertRequest(
     @NotBlank(message = "slug cannot be empty")
@@ -28,47 +28,22 @@ public record GuideUpsertRequest(
     @Pattern(regexp = "^(https?://.+|/\\S+)$", message = "logoUrl must be an absolute URL or site-relative path")
     String logoUrl,
 
-    @NotBlank(message = "Markdown content cannot be empty")
+    @Size(max = 500, message = "mainUrl length cannot exceed 500")
+    @Pattern(regexp = "^(https?://.+|/\\S+)$", message = "mainUrl must be an absolute URL or site-relative path")
+    String mainUrl,
+
+    @Size(max = 100, message = "mainLabel length cannot exceed 100")
+    String mainLabel,
+
+    @Size(max = 500, message = "subUrl length cannot exceed 500")
+    @Pattern(regexp = "^(https?://.+|/\\S+)$", message = "subUrl must be an absolute URL or site-relative path")
+    String subUrl,
+
+    @Size(max = 100, message = "subLabel length cannot exceed 100")
+    String subLabel,
+
     @Size(max = 50000, message = "Markdown content length cannot exceed 50000")
     String markdownContent,
-
-    @Pattern(regexp = "^(EXTERNAL_URL|FILE)$", message = "mainActionType must be EXTERNAL_URL or FILE")
-    String mainActionType,
-
-    @Size(max = 500, message = "mainExternalUrl length cannot exceed 500")
-    @Pattern(regexp = "^(https?://.+|/\\S+)$", message = "mainExternalUrl must be an absolute URL or site-relative path")
-    String mainExternalUrl,
-    
-    Long mainFileId,
-
-    @Size(max = 100, message = "mainLinkLabel length cannot exceed 100")
-    String mainLinkLabel,
-
-    @Pattern(regexp = "^(EXTERNAL_URL|FILE)$", message = "secondaryActionType must be EXTERNAL_URL or FILE")
-    String secondaryActionType,
-
-    @Size(max = 500, message = "secondaryExternalUrl length cannot exceed 500")
-    @Pattern(regexp = "^(https?://.+|/\\S+)$", message = "secondaryExternalUrl must be an absolute URL or site-relative path")
-    String secondaryExternalUrl,
-    
-    Long secondaryFileId,
-
-    @Size(max = 100, message = "secondaryLinkLabel length cannot exceed 100")
-    String secondaryLinkLabel,
-
-    @Size(max = 500, message = "downloadUrl length cannot exceed 500")
-    @Pattern(regexp = "^(https?://.+|/\\S+)$", message = "downloadUrl must be an absolute URL or site-relative path")
-    String downloadUrl,
-
-    @Size(max = 100, message = "downloadLabel length cannot exceed 100")
-    String downloadLabel,
-
-    @Size(max = 500, message = "webVersionUrl length cannot exceed 500")
-    @Pattern(regexp = "^(https?://.+|/\\S+)$", message = "webVersionUrl must be an absolute URL or site-relative path")
-    String webVersionUrl,
-
-    @Size(max = 100, message = "webVersionLabel length cannot exceed 100")
-    String webVersionLabel,
 
     @NotNull(message = "status cannot be null")
     GuideStatus status,
@@ -78,4 +53,3 @@ public record GuideUpsertRequest(
     Integer sortOrder
 ) {
 }
-

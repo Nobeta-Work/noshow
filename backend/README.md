@@ -35,10 +35,16 @@ java -jar target/noshow.jar --spring.profiles.active=prod
 
 ## Database
 
-Execute:
+Fresh installation:
 
 ```powershell
-mysql -h localhost -P 3306 -u root -p < ..\infra\mysql\init.sql
+mysql -h localhost -P 3306 -u root -p < .\sql\01_schema.sql
+```
+
+Upgrade an existing v0.4.x database:
+
+```powershell
+mysql -h localhost -P 3306 -u root -p < .\sql\v0.5.0_update.sql
 ```
 
 Admin initialization:

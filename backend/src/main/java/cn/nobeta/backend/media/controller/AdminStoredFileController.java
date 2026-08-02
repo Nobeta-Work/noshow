@@ -2,6 +2,7 @@ package cn.nobeta.backend.media.controller;
 
 import cn.nobeta.backend.auth.security.AdminUserPrincipal;
 import cn.nobeta.backend.common.response.ApiResponse;
+import cn.nobeta.backend.common.response.CursorPageResponse;
 import cn.nobeta.backend.media.dto.StoredFileListItemResponse;
 import cn.nobeta.backend.media.dto.StoredFileUploadResponse;
 import cn.nobeta.backend.media.service.StoredFileService;
@@ -17,8 +18,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.util.List;
-
 @RestController
 @RequestMapping("/api/admin/files")
 public class AdminStoredFileController {
@@ -31,9 +30,12 @@ public class AdminStoredFileController {
     }
 
     @GetMapping
-    public ApiResponse<List<StoredFileListItemResponse>> list() {
+    public ApiResponse<CursorPageResponse<StoredFileListItemResponse>> list(
+        @RequestParam(required = false) Long cursor,
+        @RequestParam(defaultValue = "32") int limit
+    ) {
         log.debug("GET /api/admin/files");
-        return ApiResponse.success(storedFileService.list());
+        return ApiResponse.success(storedFileService.list(cursor, limit));
     }
 
     @PostMapping

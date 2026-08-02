@@ -2,6 +2,7 @@ package cn.nobeta.backend.media.service;
 
 import cn.nobeta.backend.auth.security.AdminUserPrincipal;
 import cn.nobeta.backend.common.exception.BusinessException;
+import cn.nobeta.backend.common.response.CursorPageResponse;
 import cn.nobeta.backend.config.UploadProperties;
 import cn.nobeta.backend.media.dto.GalleryImageListItemResponse;
 import cn.nobeta.backend.media.dto.GalleryImageUploadResponse;
@@ -40,13 +41,17 @@ public class GalleryImageService {
         this.uploadProperties = uploadProperties;
     }
 
-    public List<GalleryImageListItemResponse> list() {
-        log.debug("Fetching all gallery images");
-        List<GalleryImageListItemResponse> result = galleryImageMapper.findAll().stream()
+    public CursorPageResponse<GalleryImageListItemResponse> list(Long cursor, int requestedLimit) {
+        int limit = Math.max(1, Math.min(requestedLimit, 48));
+        List<GalleryImage> rows = galleryImageMapper.findPage(cursor, limit + 1);
+        boolean hasMore = rows.size() > limit;
+        List<GalleryImage> pageRows = hasMore ? rows.subList(0, limit) : rows;
+        List<GalleryImageListItemResponse> items = pageRows.stream()
             .map(this::toListItem)
             .toList();
-        log.debug("Found {} gallery images", result.size());
-        return result;
+        Long nextCursor = hasMore && !pageRows.isEmpty() ? pageRows.get(pageRows.size() - 1).getId() : null;
+        log.debug("Found {} gallery images, hasMore={}", items.size(), hasMore);
+        return new CursorPageResponse<>(items, nextCursor, hasMore);
     }
 
     public GalleryImageUploadResponse upload(

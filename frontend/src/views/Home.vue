@@ -1,37 +1,53 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { ArrowDown, ArrowUpRight, Compass } from 'lucide-vue-next'
+import { RouterLink } from 'vue-router'
 import { getPublicGuides } from '@/api/guides'
 import { useTheme } from '@/composables/useTheme'
 import { GUIDE_PROJECTS } from '@/config/guideProjects'
 import type { GuidePublicListItem } from '@/types/guide'
 
-type PortalGuide = Pick<GuidePublicListItem, 'slug' | 'title' | 'subtitle' | 'description' | 'logoUrl'>
+type PortalGuide = Pick<GuidePublicListItem, 'slug' | 'title' | 'subtitle' | 'description' | 'logoUrl' | 'status' | 'mainUrl'>
 
 const pageRoot = ref<HTMLElement | null>(null)
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 const viewportWidth = ref(1440)
+const viewportHeight = ref(900)
 const guides = ref<PortalGuide[]>([...GUIDE_PROJECTS])
 const activePage = ref(0)
 const flagPage = ref(1)
 const isTransitioning = ref(false)
-const expandedMobileRows = ref<Record<number, 'left' | 'right'>>({})
+const expandedMobileCards = ref<Record<'left' | 'right', number[]>>({ left: [], right: [] })
 const { isDark } = useTheme()
 
 const guideItems = computed(() => guides.value)
-const visibleCount = computed(() => viewportWidth.value < 680 ? 3 : viewportWidth.value < 1080 ? 4 : 6)
+const visibleCount = computed(() => {
+  if (viewportWidth.value < 680) return viewportHeight.value >= 860 ? 8 : 6
+  return 6
+})
 const pageCount = computed(() => Math.max(1, Math.ceil(guideItems.value.length / visibleCount.value)))
 const pageItems = computed(() => guideItems.value.slice(activePage.value * visibleCount.value, activePage.value * visibleCount.value + visibleCount.value))
 const splitIndex = computed(() => Math.ceil(pageItems.value.length / 2))
 const leftItems = computed(() => pageItems.value.slice(0, splitIndex.value))
 const rightItems = computed(() => pageItems.value.slice(splitIndex.value))
 const pageProgress = computed(() => pageCount.value <= 1 ? 0 : activePage.value / (pageCount.value - 1))
-const boatStyle = computed(() => ({ left: `${15 + pageProgress.value * 70}%` }))
+const boatWrapPhase = ref<'idle' | 'exit' | 'reset' | 'enter'>('idle')
+const boatStyle = computed(() => {
+  if (boatWrapPhase.value === 'exit') return { left: '112%' }
+  if (boatWrapPhase.value === 'reset') return { left: '-12%', transition: 'none' }
+  if (boatWrapPhase.value === 'enter') return { left: '15%' }
+  return { left: `${15 + pageProgress.value * 70}%` }
+})
 const currentPageLabel = computed(() => String(flagPage.value))
 
 let transitionTimer: number | undefined
 let flagTimer: number | undefined
+let boatExitTimer: number | undefined
+let boatEnterTimer: number | undefined
+let boatFinishTimer: number | undefined
 let resizeObserver: ResizeObserver | undefined
+let touchStartX = 0
+let touchStartY = 0
 
 async function loadGuides() {
   try {
@@ -47,7 +63,7 @@ function goToPage(nextPage: number) {
   if (target === activePage.value) return
 
   isTransitioning.value = true
-  expandedMobileRows.value = {}
+  expandedMobileCards.value = { left: [], right: [] }
   activePage.value = target
   if (flagTimer) window.clearTimeout(flagTimer)
   if (transitionTimer) window.clearTimeout(transitionTimer)
@@ -55,8 +71,63 @@ function goToPage(nextPage: number) {
   transitionTimer = window.setTimeout(() => { isTransitioning.value = false }, 900)
 }
 
-function goNext() { goToPage(activePage.value + 1) }
+function loopToFirstPage() {
+  if (isTransitioning.value || pageCount.value <= 1) return
+
+  if (reduceMotion) {
+    expandedMobileCards.value = { left: [], right: [] }
+    activePage.value = 0
+    flagPage.value = 1
+    boatWrapPhase.value = 'idle'
+    return
+  }
+
+  isTransitioning.value = true
+  expandedMobileCards.value = { left: [], right: [] }
+  boatWrapPhase.value = 'exit'
+  if (flagTimer) window.clearTimeout(flagTimer)
+  if (transitionTimer) window.clearTimeout(transitionTimer)
+  if (boatExitTimer) window.clearTimeout(boatExitTimer)
+  if (boatEnterTimer) window.clearTimeout(boatEnterTimer)
+  if (boatFinishTimer) window.clearTimeout(boatFinishTimer)
+
+  boatExitTimer = window.setTimeout(() => {
+    boatWrapPhase.value = 'reset'
+    activePage.value = 0
+    flagPage.value = 1
+
+    boatEnterTimer = window.setTimeout(() => {
+      boatWrapPhase.value = 'enter'
+      boatFinishTimer = window.setTimeout(() => {
+        boatWrapPhase.value = 'idle'
+        isTransitioning.value = false
+      }, 800)
+    }, 34)
+  }, 390)
+}
+
+function goNext() {
+  if (activePage.value === pageCount.value - 1) loopToFirstPage()
+  else goToPage(activePage.value + 1)
+}
 function goPrevious() { goToPage(activePage.value - 1) }
+
+function handleTouchStart(event: TouchEvent) {
+  const touch = event.changedTouches[0]
+  if (!touch) return
+  touchStartX = touch.clientX
+  touchStartY = touch.clientY
+}
+
+function handleTouchEnd(event: TouchEvent) {
+  if (viewportWidth.value >= 680) return
+  const touch = event.changedTouches[0]
+  if (!touch) return
+  const deltaX = touch.clientX - touchStartX
+  const scrollDeltaY = touchStartY - touch.clientY
+  if (Math.abs(scrollDeltaY) < 38 || Math.abs(scrollDeltaY) < Math.abs(deltaX) * 1.15) return
+  scrollDeltaY > 0 ? goNext() : goPrevious()
+}
 
 function estimateTextUnits(value: string) {
   return Array.from(value).reduce((total, character) => total + (/[^\u0000-\u00ff]/.test(character) ? 1 : 0.58), 0)
@@ -73,19 +144,39 @@ function cardWidthStyle(guide: PortalGuide) {
 }
 
 function toggleMobileCard(rowIndex: number, side: 'left' | 'right') {
-  const nextRows = { ...expandedMobileRows.value }
-  if (nextRows[rowIndex] === side) delete nextRows[rowIndex]
-  else nextRows[rowIndex] = side
-  expandedMobileRows.value = nextRows
+  const oppositeSide = side === 'left' ? 'right' : 'left'
+  const isExpanded = expandedMobileCards.value[side].includes(rowIndex)
+
+  expandedMobileCards.value = {
+    ...expandedMobileCards.value,
+    [side]: isExpanded
+      ? expandedMobileCards.value[side].filter(index => index !== rowIndex)
+      : [...expandedMobileCards.value[side], rowIndex],
+    [oppositeSide]: expandedMobileCards.value[oppositeSide].filter(index => index !== rowIndex),
+  }
 }
 
 function isMobileCardExpanded(rowIndex: number, side: 'left' | 'right') {
-  return expandedMobileRows.value[rowIndex] === side
+  return expandedMobileCards.value[side].includes(rowIndex)
 }
 
 function handleLogoLoad(event: Event) {
   const image = event.currentTarget as HTMLImageElement
   image.dataset.wide = String(image.naturalWidth / Math.max(image.naturalHeight, 1) > 1.8)
+}
+
+function isRedirectGuide(guide: PortalGuide) {
+  return guide.status === 'REDIRECT' && Boolean(guide.mainUrl)
+}
+
+function guideLinkComponent(guide: PortalGuide) {
+  return isRedirectGuide(guide) ? 'a' : RouterLink
+}
+
+function guideLinkProps(guide: PortalGuide) {
+  return isRedirectGuide(guide)
+    ? { href: guide.mainUrl }
+    : { to: `/guide/${guide.slug}` }
 }
 
 function handleWheel(event: WheelEvent) {
@@ -94,8 +185,8 @@ function handleWheel(event: WheelEvent) {
 }
 
 function handleKeydown(event: KeyboardEvent) {
-  const nextKeys = ['ArrowDown', 'ArrowRight', 'PageDown', 'd', 'D']
-  const previousKeys = ['ArrowUp', 'ArrowLeft', 'PageUp', 'a', 'A']
+  const nextKeys = ['ArrowDown', 'ArrowRight', 'PageDown', 's', 'S', 'd', 'D']
+  const previousKeys = ['ArrowUp', 'ArrowLeft', 'PageUp', 'w', 'W', 'a', 'A']
   if (nextKeys.includes(event.key)) {
     event.preventDefault()
     goNext()
@@ -375,11 +466,13 @@ onMounted(() => {
   if (pageRoot.value) {
     resizeObserver = new ResizeObserver(() => {
       viewportWidth.value = pageRoot.value?.clientWidth ?? window.innerWidth
+      viewportHeight.value = pageRoot.value?.clientHeight ?? window.innerHeight
       resizeCanvas()
     })
     resizeObserver.observe(pageRoot.value)
   }
   viewportWidth.value = pageRoot.value?.clientWidth ?? window.innerWidth
+  viewportHeight.value = pageRoot.value?.clientHeight ?? window.innerHeight
   pageRoot.value?.focus({ preventScroll: true })
   resizeCanvas()
   reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -391,6 +484,9 @@ onUnmounted(() => {
   resizeObserver?.disconnect()
   if (transitionTimer) window.clearTimeout(transitionTimer)
   if (flagTimer) window.clearTimeout(flagTimer)
+  if (boatExitTimer) window.clearTimeout(boatExitTimer)
+  if (boatEnterTimer) window.clearTimeout(boatEnterTimer)
+  if (boatFinishTimer) window.clearTimeout(boatFinishTimer)
 })
 </script>
 
@@ -403,6 +499,8 @@ onUnmounted(() => {
     aria-label="Nobeta 个人门户"
     @wheel.prevent="handleWheel"
     @keydown="handleKeydown"
+    @touchstart.passive="handleTouchStart"
+    @touchend.passive="handleTouchEnd"
     @contextmenu.prevent="goNext"
   >
     <canvas ref="canvasRef" class="map-illustration" aria-hidden="true"></canvas>
@@ -430,7 +528,7 @@ onUnmounted(() => {
                   <img v-if="guide.logoUrl" :src="guide.logoUrl" alt="" @load="handleLogoLoad" />
                   <Compass v-else :size="25" :stroke-width="1.2" />
                 </button>
-                <RouterLink :to="`/guide/${guide.slug}`" class="guide-card-link">
+                <component :is="guideLinkComponent(guide)" v-bind="guideLinkProps(guide)" class="guide-card-link">
                   <span class="guide-icon" aria-hidden="true">
                     <img v-if="guide.logoUrl" :src="guide.logoUrl" alt="" @load="handleLogoLoad" />
                     <Compass v-else :size="25" :stroke-width="1.2" />
@@ -443,7 +541,7 @@ onUnmounted(() => {
                     <span class="guide-description">{{ guide.description }}</span>
                   </span>
                   <ArrowUpRight class="guide-arrow" :size="19" :stroke-width="1.2" aria-hidden="true" />
-                </RouterLink>
+                </component>
               </article>
             </div>
           </Transition>
@@ -469,7 +567,7 @@ onUnmounted(() => {
                   <img v-if="guide.logoUrl" :src="guide.logoUrl" alt="" @load="handleLogoLoad" />
                   <Compass v-else :size="25" :stroke-width="1.2" />
                 </button>
-                <RouterLink :to="`/guide/${guide.slug}`" class="guide-card-link">
+                <component :is="guideLinkComponent(guide)" v-bind="guideLinkProps(guide)" class="guide-card-link">
                   <span class="guide-icon" aria-hidden="true">
                     <img v-if="guide.logoUrl" :src="guide.logoUrl" alt="" @load="handleLogoLoad" />
                     <Compass v-else :size="25" :stroke-width="1.2" />
@@ -482,15 +580,15 @@ onUnmounted(() => {
                     <span class="guide-description">{{ guide.description }}</span>
                   </span>
                   <ArrowUpRight class="guide-arrow" :size="19" :stroke-width="1.2" aria-hidden="true" />
-                </RouterLink>
+                </component>
               </article>
             </div>
           </Transition>
         </div>
       </div>
 
-      <div class="boat-track" aria-hidden="true">
-        <div class="boat" :style="boatStyle">
+      <div class="boat-track">
+        <button type="button" class="boat" :class="`is-${boatWrapPhase}`" :style="boatStyle" :disabled="isTransitioning" aria-label="下一页" @click="goNext">
           <div class="boat-drawing">
             <div class="boat-flag"><span>{{ currentPageLabel }}</span></div>
             <div class="boat-mast"></div>
@@ -499,12 +597,12 @@ onUnmounted(() => {
               <span class="boat-fold boat-fold-right"></span>
             </div>
           </div>
-        </div>
+        </button>
       </div>
 
       <nav class="page-indicator" aria-label="分页导航">
-        <button type="button" class="page-direction" :disabled="activePage === pageCount - 1 || isTransitioning" aria-label="下一页" @click="goNext">
-          <ArrowDown :size="23" :stroke-width="1.4" />
+        <button type="button" class="page-direction" :disabled="isTransitioning" aria-label="下一页" @click="goNext">
+          <ArrowDown class="page-direction-arrow" :size="23" :stroke-width="1.4" />
         </button>
         <div class="page-dots">
           <button
@@ -559,7 +657,7 @@ onUnmounted(() => {
 .guide-column { min-width: 0; margin-top: -.3rem; padding-top: .3rem; overflow: hidden; pointer-events: none; }
 .guide-column-left { justify-items: start; }
 .guide-column-right { justify-items: end; }
-.guide-page { display: grid; align-content: start; gap: clamp(1rem, 2.2vh, 1.5rem); width: 100%; pointer-events: none; }
+.guide-page { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: clamp(1rem, 2.2vh, 1.5rem); width: 100%; pointer-events: none; }
 .guide-column-right .guide-page { justify-items: end; }
 .guide-card { --card-lift: 0rem; position: relative; width: var(--card-width); min-height: 5.35rem; color: var(--ink); border: 1px solid color-mix(in srgb, var(--surface-border) 88%, transparent); background: linear-gradient(105deg, var(--surface-soft), transparent 42%), var(--surface); box-shadow: 0 .45rem 1.35rem color-mix(in srgb, var(--ink) 7%, transparent); overflow: hidden; pointer-events: auto; transform: translateY(var(--card-lift)); transition: width 480ms cubic-bezier(.19,1,.22,1), transform 480ms cubic-bezier(.19,1,.22,1), color 350ms ease, background 350ms ease, border-color 350ms ease, box-shadow 350ms ease; }
 .guide-card-left { border-left: 0; border-radius: 0 .25rem .58rem 0; }
@@ -581,7 +679,12 @@ onUnmounted(() => {
 .guide-mobile-trigger { display: none; }
 
 .boat-track { position: absolute; z-index: 3; top: 64%; left: 0; width: 100%; height: 0; pointer-events: none; }
-.boat { position: absolute; bottom: -.12rem; width: 6.35rem; height: 5.05rem; transform: translateX(-50%); transition: left 920ms cubic-bezier(.19,1,.22,1); animation: boat-bob 3.8s ease-in-out infinite; }
+.boat { position: absolute; bottom: -.12rem; width: 6.35rem; height: 5.05rem; padding: 0; color: inherit; border: 0; background: transparent; cursor: pointer; pointer-events: auto; transform: translateX(-50%); transition: left 920ms cubic-bezier(.19,1,.22,1); animation: boat-bob 3.8s ease-in-out infinite; }
+.boat.is-exit { transition: left 390ms cubic-bezier(.58,.04,.92,.45); }
+.boat.is-reset { transition: none; }
+.boat.is-enter { transition: left 620ms cubic-bezier(.12,.72,.2,1); }
+.boat:disabled { cursor: default; }
+.boat:focus-visible { outline: 1px solid var(--aqua); outline-offset: .12rem; }
 .boat-drawing { position: absolute; bottom: 0; left: 50%; width: 5.2rem; height: 4.25rem; transform-origin: 50% 92%; animation: boat-rock 5.2s ease-in-out infinite; will-change: transform; }
 .boat-mast { position: absolute; left: 2.48rem; top: .04rem; width: 1px; height: 3.34rem; background: var(--ink); box-shadow: 1.5px 0 0 color-mix(in srgb, var(--ink) 34%, transparent); transform: rotate(-.65deg); transform-origin: bottom; }
 .boat-flag { position: absolute; top: .14rem; left: 2.5rem; display: grid; place-items: center; width: 2.18rem; height: 1.52rem; color: var(--ink); background: var(--ink); clip-path: polygon(0 0, 100% 27%, 0 100%); filter: drop-shadow(1px .5px 0 color-mix(in srgb, var(--ink) 38%, transparent)); font: 700 .72rem/1 ui-monospace, SFMono-Regular, Menlo, monospace; transform: rotate(.7deg); transform-origin: left center; transition: color 350ms ease, background 350ms ease, transform 320ms cubic-bezier(.19,1,.22,1); }
@@ -597,6 +700,7 @@ onUnmounted(() => {
 
 .page-indicator { position: absolute; z-index: 4; left: 50%; bottom: 1.15rem; display: grid; justify-items: center; gap: .68rem; transform: translateX(-50%); }
 .page-direction { position: relative; display: grid; place-items: center; width: 3.3rem; height: 2.35rem; padding: 0; color: var(--ink); border: 0; background: transparent; cursor: pointer; transition: color 220ms ease, transform 220ms ease, opacity 220ms ease; }
+.page-direction:not(:disabled) .page-direction-arrow { animation: page-arrow-drift 1.65s cubic-bezier(.45,.05,.55,.95) infinite; will-change: transform; }
 .page-direction::before, .page-direction::after { content: ''; position: absolute; top: 50%; width: .3rem; height: .3rem; background: var(--ink-faint); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); transform: translateY(-50%); transition: background 220ms ease, transform 260ms cubic-bezier(.19,1,.22,1); }
 .page-direction::before { left: .28rem; }
 .page-direction::after { right: .28rem; }
@@ -620,6 +724,7 @@ onUnmounted(() => {
 @keyframes boat-bob { 0%, 100% { transform: translateX(-50%) translateY(.06rem); } 48% { transform: translateX(-50%) translateY(-.48rem); } 76% { transform: translateX(-50%) translateY(-.12rem); } }
 @keyframes boat-rock { 0%, 100% { transform: translateX(calc(-50% - .12rem)) scale(1.2) rotate(-2deg) skewX(-.42deg); } 27% { transform: translateX(calc(-50% + .08rem)) scale(1.2) rotate(1.05deg) skewX(.25deg); } 58% { transform: translateX(calc(-50% + .14rem)) scale(1.2) rotate(2.3deg) skewX(.52deg); } 82% { transform: translateX(calc(-50% - .08rem)) scale(1.2) rotate(-1.15deg) skewX(-.28deg); } }
 @keyframes flag-dip { 0%, 100% { transform: translateY(0) rotate(.7deg); } 42% { transform: translateY(.55rem) rotate(-.8deg); } }
+@keyframes page-arrow-drift { 0%, 100% { transform: translateY(-.18rem); } 50% { transform: translateY(.28rem); } }
 
 @media (max-width: 680px) {
   .portal-stage { padding: 4.35rem 0 1rem; }
@@ -630,7 +735,7 @@ onUnmounted(() => {
   .guide-card { --card-lift: 0rem; width: 4.65rem; min-height: 4.65rem; transform: none; }
   .guide-card:hover, .guide-card:focus-within { --card-lift: 0rem; }
   .guide-card.is-expanded { width: min(82vw, 20rem); z-index: 5; }
-  .guide-card-right.is-expanded { transform: translateX(min(0px, calc(50vw - min(82vw, 20rem)))); }
+  .guide-card-right.is-expanded { transform: none; }
   .guide-card-link { grid-template-columns: 1fr auto; gap: .55rem; min-height: 4.65rem; padding: .45rem .85rem .45rem 5.25rem; pointer-events: none; }
   .guide-card-right .guide-card-link { grid-template-columns: auto 1fr; padding: .45rem 5.25rem .45rem .85rem; }
   .guide-card-right .guide-copy { grid-column: 2; grid-row: 1; text-align: right; }
@@ -650,6 +755,6 @@ onUnmounted(() => {
   .page-indicator { bottom: .95rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .guide-card, .boat, .boat-drawing, .boat-flag, .page-direction, .page-dot, .page-left-enter-active, .page-left-leave-active, .page-right-enter-active, .page-right-leave-active { animation: none; transition: none; }
+  .guide-card, .boat, .boat-drawing, .boat-flag, .page-direction, .page-direction-arrow, .page-dot, .page-left-enter-active, .page-left-leave-active, .page-right-enter-active, .page-right-leave-active { animation: none; transition: none; }
 }
 </style>

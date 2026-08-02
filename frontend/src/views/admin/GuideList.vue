@@ -3,7 +3,7 @@ import { onMounted, ref } from 'vue'
 import { RefreshCw, SquarePen } from 'lucide-vue-next'
 import { getAdminGuides } from '@/api/guides'
 import { ApiError } from '@/types/api'
-import type { GuideAdminListItem } from '@/types/guide'
+import type { GuideAdminListItem, GuideStatus } from '@/types/guide'
 
 const guides = ref<GuideAdminListItem[]>([])
 const loading = ref(false)
@@ -34,6 +34,12 @@ function formatDate(value: string) {
   return value ? dateFormatter.format(new Date(value)) : '-'
 }
 
+function statusClass(status: GuideStatus) {
+  if (status === 'PUBLISH') return 'bg-emerald-500/10 text-emerald-500'
+  if (status === 'REDIRECT') return 'bg-sky-500/10 text-sky-500'
+  return 'bg-amber-500/10 text-amber-500'
+}
+
 onMounted(loadGuides)
 </script>
 
@@ -45,8 +51,8 @@ onMounted(loadGuides)
       </div>
 
       <div class="flex flex-wrap gap-3">
-        <button type="button" class="surface-button-secondary gap-2 px-5 py-3" @click="loadGuides">
-          <RefreshCw class="w-4 h-4" />
+        <button type="button" class="surface-button-secondary gap-2 px-5 py-3" :disabled="loading" @click="loadGuides">
+          <RefreshCw class="w-4 h-4" :class="{ 'animate-spin': loading }" />
           刷新
         </button>
 
@@ -80,11 +86,11 @@ onMounted(loadGuides)
       <div v-else class="divide-y divide-black/5">
         <article v-for="guide in guides" :key="guide.id" class="grid grid-cols-1 gap-3 px-6 py-5 md:grid-cols-[1.6fr_1fr_0.9fr_1fr_auto] md:items-center">
           <div>
-            <h2 class="text-base text-gray-900">{{ guide.title }}</h2>
+            <h2 class="truncate text-base text-gray-900 dark:text-white" :title="guide.title">{{ guide.title }}</h2>
           </div>
           <p class="text-sm text-muted">{{ guide.slug }}</p>
           <p class="text-sm">
-            <span class="inline-flex rounded-full px-3 py-1 text-xs tracking-[0.18em] uppercase" :class="guide.status === 'PUBLISHED' ? 'bg-emerald-500/10 text-emerald-500' : 'bg-amber-500/10 text-amber-500'">
+            <span class="inline-flex rounded-full px-3 py-1 text-xs tracking-[0.18em] uppercase" :class="statusClass(guide.status)">
               {{ guide.status }}
             </span>
           </p>

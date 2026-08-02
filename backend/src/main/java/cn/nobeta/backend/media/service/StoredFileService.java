@@ -2,6 +2,7 @@ package cn.nobeta.backend.media.service;
 
 import cn.nobeta.backend.auth.security.AdminUserPrincipal;
 import cn.nobeta.backend.common.exception.BusinessException;
+import cn.nobeta.backend.common.response.CursorPageResponse;
 import cn.nobeta.backend.config.UploadProperties;
 import cn.nobeta.backend.media.dto.StoredFileListItemResponse;
 import cn.nobeta.backend.media.dto.StoredFileUploadResponse;
@@ -40,13 +41,17 @@ public class StoredFileService {
         this.uploadProperties = uploadProperties;
     }
 
-    public List<StoredFileListItemResponse> list() {
-        log.debug("Fetching all stored files");
-        List<StoredFileListItemResponse> result = storedFileMapper.findAll().stream()
+    public CursorPageResponse<StoredFileListItemResponse> list(Long cursor, int requestedLimit) {
+        int limit = Math.max(1, Math.min(requestedLimit, 48));
+        List<StoredFile> rows = storedFileMapper.findPage(cursor, limit + 1);
+        boolean hasMore = rows.size() > limit;
+        List<StoredFile> pageRows = hasMore ? rows.subList(0, limit) : rows;
+        List<StoredFileListItemResponse> items = pageRows.stream()
             .map(this::toListItem)
             .toList();
-        log.debug("Found {} stored files", result.size());
-        return result;
+        Long nextCursor = hasMore && !pageRows.isEmpty() ? pageRows.get(pageRows.size() - 1).getId() : null;
+        log.debug("Found {} stored files, hasMore={}", items.size(), hasMore);
+        return new CursorPageResponse<>(items, nextCursor, hasMore);
     }
 
     public StoredFileUploadResponse upload(MultipartFile multipartFile, AdminUserPrincipal principal) {

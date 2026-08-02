@@ -1,4 +1,4 @@
-export type GuideStatus = 'DRAFT' | 'PUBLISHED'
+export type GuideStatus = 'DRAFT' | 'PUBLISH' | 'REDIRECT'
 
 export interface GuidePublicListItem {
   slug: string
@@ -6,23 +6,16 @@ export interface GuidePublicListItem {
   subtitle: string | null
   description: string
   logoUrl: string | null
-  mainActionType: string | null
-  mainExternalUrl: string | null
-  mainFileId: number | null
-  mainLinkLabel: string | null
-  secondaryActionType: string | null
-  secondaryExternalUrl: string | null
-  secondaryFileId: number | null
-  secondaryLinkLabel: string | null
-  downloadUrl: string | null
-  downloadLabel: string | null
-  webVersionUrl: string | null
-  webVersionLabel: string | null
+  status: GuideStatus
+  mainUrl: string | null
   sortOrder: number
 }
 
 export interface GuidePublicDetail extends GuidePublicListItem {
-  markdownContent: string
+  mainLabel: string | null
+  subUrl: string | null
+  subLabel: string | null
+  markdownContent: string | null
 }
 
 export interface GuideAdminListItem {
@@ -41,19 +34,11 @@ export interface GuideAdminDetail {
   subtitle: string | null
   description: string
   logoUrl: string | null
-  markdownContent: string
-  mainActionType: string | null
-  mainExternalUrl: string | null
-  mainFileId: number | null
-  mainLinkLabel: string | null
-  secondaryActionType: string | null
-  secondaryExternalUrl: string | null
-  secondaryFileId: number | null
-  secondaryLinkLabel: string | null
-  downloadUrl: string | null
-  downloadLabel: string | null
-  webVersionUrl: string | null
-  webVersionLabel: string | null
+  mainUrl: string | null
+  mainLabel: string | null
+  subUrl: string | null
+  subLabel: string | null
+  markdownContent: string | null
   status: GuideStatus
   sortOrder: number
   createdBy: number
@@ -68,19 +53,11 @@ export interface GuideFormModel {
   subtitle: string
   description: string
   logoUrl: string
+  mainUrl: string
+  mainLabel: string
+  subUrl: string
+  subLabel: string
   markdownContent: string
-  mainActionType: string
-  mainExternalUrl: string
-  mainFileId: number | null
-  mainLinkLabel: string
-  secondaryActionType: string
-  secondaryExternalUrl: string
-  secondaryFileId: number | null
-  secondaryLinkLabel: string
-  downloadUrl: string
-  downloadLabel: string
-  webVersionUrl: string
-  webVersionLabel: string
   status: GuideStatus
   sortOrder: number
 }
@@ -91,19 +68,11 @@ export interface GuideUpsertRequest {
   subtitle: string | null
   description: string
   logoUrl: string | null
-  markdownContent: string
-  mainActionType: string | null
-  mainExternalUrl: string | null
-  mainFileId: number | null
-  mainLinkLabel: string | null
-  secondaryActionType: string | null
-  secondaryExternalUrl: string | null
-  secondaryFileId: number | null
-  secondaryLinkLabel: string | null
-  downloadUrl: string | null
-  downloadLabel: string | null
-  webVersionUrl: string | null
-  webVersionLabel: string | null
+  mainUrl: string | null
+  mainLabel: string | null
+  subUrl: string | null
+  subLabel: string | null
+  markdownContent: string | null
   status: GuideStatus
   sortOrder: number
 }
@@ -115,19 +84,11 @@ export function createEmptyGuideForm(): GuideFormModel {
     subtitle: '',
     description: '',
     logoUrl: '',
+    mainUrl: '',
+    mainLabel: '',
+    subUrl: '',
+    subLabel: '',
     markdownContent: '',
-    mainActionType: 'EXTERNAL_URL',
-    mainExternalUrl: '',
-    mainFileId: null,
-    mainLinkLabel: '',
-    secondaryActionType: 'EXTERNAL_URL',
-    secondaryExternalUrl: '',
-    secondaryFileId: null,
-    secondaryLinkLabel: '',
-    downloadUrl: '',
-    downloadLabel: '',
-    webVersionUrl: '',
-    webVersionLabel: '',
     status: 'DRAFT',
     sortOrder: 0,
   }
@@ -140,44 +101,30 @@ export function toGuideFormModel(detail: GuideAdminDetail): GuideFormModel {
     subtitle: detail.subtitle ?? '',
     description: detail.description,
     logoUrl: detail.logoUrl ?? '',
-    markdownContent: detail.markdownContent,
-    mainActionType: detail.mainActionType ?? 'EXTERNAL_URL',
-    mainExternalUrl: detail.mainExternalUrl ?? '',
-    mainFileId: detail.mainFileId ?? null,
-    mainLinkLabel: detail.mainLinkLabel ?? '',
-    secondaryActionType: detail.secondaryActionType ?? 'EXTERNAL_URL',
-    secondaryExternalUrl: detail.secondaryExternalUrl ?? '',
-    secondaryFileId: detail.secondaryFileId ?? null,
-    secondaryLinkLabel: detail.secondaryLinkLabel ?? '',
-    downloadUrl: detail.downloadUrl ?? '',
-    downloadLabel: detail.downloadLabel ?? '',
-    webVersionUrl: detail.webVersionUrl ?? '',
-    webVersionLabel: detail.webVersionLabel ?? '',
+    mainUrl: detail.mainUrl ?? '',
+    mainLabel: detail.mainLabel ?? '',
+    subUrl: detail.subUrl ?? '',
+    subLabel: detail.subLabel ?? '',
+    markdownContent: detail.markdownContent ?? '',
     status: detail.status,
     sortOrder: detail.sortOrder ?? 0,
   }
 }
 
 export function toGuideUpsertRequest(form: GuideFormModel): GuideUpsertRequest {
+  const redirect = form.status === 'REDIRECT'
+
   return {
     slug: form.slug.trim(),
     title: form.title.trim(),
     subtitle: normalizeOptional(form.subtitle),
     description: form.description.trim(),
     logoUrl: normalizeOptional(form.logoUrl),
-    markdownContent: form.markdownContent.trim(),
-    mainActionType: normalizeOptional(form.mainActionType),
-    mainExternalUrl: normalizeOptional(form.mainExternalUrl),
-    mainFileId: normalizeOptionalNumber(form.mainFileId),
-    mainLinkLabel: normalizeOptional(form.mainLinkLabel),
-    secondaryActionType: normalizeOptional(form.secondaryActionType),
-    secondaryExternalUrl: normalizeOptional(form.secondaryExternalUrl),
-    secondaryFileId: normalizeOptionalNumber(form.secondaryFileId),
-    secondaryLinkLabel: normalizeOptional(form.secondaryLinkLabel),
-    downloadUrl: normalizeOptional(form.downloadUrl),
-    downloadLabel: normalizeOptional(form.downloadLabel),
-    webVersionUrl: normalizeOptional(form.webVersionUrl),
-    webVersionLabel: normalizeOptional(form.webVersionLabel),
+    mainUrl: normalizeOptional(form.mainUrl),
+    mainLabel: redirect ? null : normalizeOptional(form.mainLabel),
+    subUrl: redirect ? null : normalizeOptional(form.subUrl),
+    subLabel: redirect ? null : normalizeOptional(form.subLabel),
+    markdownContent: redirect ? null : normalizeOptional(form.markdownContent),
     status: form.status,
     sortOrder: Number.isFinite(form.sortOrder) ? form.sortOrder : 0,
   }
@@ -186,8 +133,4 @@ export function toGuideUpsertRequest(form: GuideFormModel): GuideUpsertRequest {
 function normalizeOptional(value: string): string | null {
   const trimmed = value.trim()
   return trimmed ? trimmed : null
-}
-
-function normalizeOptionalNumber(value: number | null): number | null {
-  return Number.isFinite(value as number) ? value : null
 }

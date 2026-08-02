@@ -23,7 +23,7 @@ public class PublicGuideController {
 
     @GetMapping
     public ApiResponse<List<GuidePublicListItemResponse>> list() {
-        return ApiResponse.success(guidePublicService.listPublished());
+        return ApiResponse.success(guidePublicService.listPublic());
     }
 
     @GetMapping("/{slug}")

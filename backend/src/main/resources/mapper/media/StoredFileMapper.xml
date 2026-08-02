@@ -15,11 +15,15 @@
         uploaded_at
     </sql>
 
-    <select id="findAll" resultType="StoredFile">
+    <select id="findPage" resultType="StoredFile">
         SELECT
             <include refid="StoredFileColumns"/>
         FROM stored_file
-        ORDER BY uploaded_at DESC, id DESC
+        <if test="beforeId != null">
+            WHERE id &lt; #{beforeId}
+        </if>
+        ORDER BY id DESC
+        LIMIT #{limit}
     </select>
 
     <select id="findById" resultType="StoredFile">

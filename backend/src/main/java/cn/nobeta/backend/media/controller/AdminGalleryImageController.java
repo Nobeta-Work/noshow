@@ -2,6 +2,7 @@ package cn.nobeta.backend.media.controller;
 
 import cn.nobeta.backend.auth.security.AdminUserPrincipal;
 import cn.nobeta.backend.common.response.ApiResponse;
+import cn.nobeta.backend.common.response.CursorPageResponse;
 import cn.nobeta.backend.media.dto.GalleryImageListItemResponse;
 import cn.nobeta.backend.media.dto.GalleryImageUploadResponse;
 import cn.nobeta.backend.media.service.GalleryImageService;
@@ -19,7 +20,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.util.List;
 import java.util.Map;
 
 @RestController
@@ -34,9 +34,12 @@ public class AdminGalleryImageController {
     }
 
     @GetMapping
-    public ApiResponse<List<GalleryImageListItemResponse>> list() {
+    public ApiResponse<CursorPageResponse<GalleryImageListItemResponse>> list(
+        @RequestParam(required = false) Long cursor,
+        @RequestParam(defaultValue = "32") int limit
+    ) {
         log.debug("GET /api/admin/images");
-        return ApiResponse.success(galleryImageService.list());
+        return ApiResponse.success(galleryImageService.list(cursor, limit));
     }
 
     @PostMapping

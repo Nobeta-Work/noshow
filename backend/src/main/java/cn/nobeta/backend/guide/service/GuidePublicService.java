@@ -19,16 +19,16 @@ public class GuidePublicService {
         this.guideProjectMapper = guideProjectMapper;
     }
 
-    public List<GuidePublicListItemResponse> listPublished() {
-        return guideProjectMapper.findPublishedList().stream()
+    public List<GuidePublicListItemResponse> listPublic() {
+        return guideProjectMapper.findPublicList().stream()
             .map(this::toPublicListItem)
             .toList();
     }
 
     public GuidePublicDetailResponse detailBySlug(String slug) {
-        GuideProject project = guideProjectMapper.findPublishedBySlug(slug);
+        GuideProject project = guideProjectMapper.findPublicBySlug(slug);
         if (project == null) {
-            throw new BusinessException(HttpStatus.NOT_FOUND, "GUIDE_NOT_FOUND", "GUIDE 不存在或未发布");
+            throw new BusinessException(HttpStatus.NOT_FOUND, "GUIDE_NOT_FOUND", "GUIDE does not exist or is not public");
         }
 
         return toPublicDetail(project);
@@ -41,18 +41,8 @@ public class GuidePublicService {
             project.getSubtitle(),
             project.getDescription(),
             project.getLogoUrl(),
-            project.getMainActionType(),
-            project.getMainExternalUrl(),
-            project.getMainFileId(),
-            project.getMainLinkLabel(),
-            project.getSecondaryActionType(),
-            project.getSecondaryExternalUrl(),
-            project.getSecondaryFileId(),
-            project.getSecondaryLinkLabel(),
-            firstNonBlank(project.getDownloadUrl(), project.getMainExternalUrl()),
-            firstNonBlank(project.getDownloadLabel(), project.getMainLinkLabel()),
-            firstNonBlank(project.getWebVersionUrl(), project.getSecondaryExternalUrl()),
-            firstNonBlank(project.getWebVersionLabel(), project.getSecondaryLinkLabel()),
+            project.getStatus(),
+            project.getMainUrl(),
             project.getSortOrder()
         );
     }
@@ -64,32 +54,13 @@ public class GuidePublicService {
             project.getSubtitle(),
             project.getDescription(),
             project.getLogoUrl(),
+            project.getMainUrl(),
+            project.getMainLabel(),
+            project.getSubUrl(),
+            project.getSubLabel(),
             project.getMarkdownContent(),
-            project.getMainActionType(),
-            project.getMainExternalUrl(),
-            project.getMainFileId(),
-            project.getMainLinkLabel(),
-            project.getSecondaryActionType(),
-            project.getSecondaryExternalUrl(),
-            project.getSecondaryFileId(),
-            project.getSecondaryLinkLabel(),
-            firstNonBlank(project.getDownloadUrl(), project.getMainExternalUrl()),
-            firstNonBlank(project.getDownloadLabel(), project.getMainLinkLabel()),
-            firstNonBlank(project.getWebVersionUrl(), project.getSecondaryExternalUrl()),
-            firstNonBlank(project.getWebVersionLabel(), project.getSecondaryLinkLabel()),
+            project.getStatus(),
             project.getSortOrder()
         );
-    }
-
-    private String firstNonBlank(String... values) {
-        for (String value : values) {
-            if (value != null) {
-                String trimmed = value.trim();
-                if (!trimmed.isEmpty()) {
-                    return trimmed;
-                }
-            }
-        }
-        return null;
     }
 }

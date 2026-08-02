@@ -9,7 +9,7 @@ import java.util.List;
 @Mapper
 public interface GalleryImageMapper {
 
-    List<GalleryImage> findAll();
+    List<GalleryImage> findPage(@Param("beforeId") Long beforeId, @Param("limit") int limit);
 
     GalleryImage findById(@Param("id") Long id);
 

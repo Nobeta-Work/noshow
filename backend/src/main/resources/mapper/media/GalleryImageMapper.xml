@@ -17,11 +17,15 @@
         uploaded_at
     </sql>
 
-    <select id="findAll" resultType="GalleryImage">
+    <select id="findPage" resultType="GalleryImage">
         SELECT
             <include refid="GalleryImageColumns"/>
         FROM gallery_image
-        ORDER BY uploaded_at DESC, id DESC
+        <if test="beforeId != null">
+            WHERE id &lt; #{beforeId}
+        </if>
+        ORDER BY id DESC
+        LIMIT #{limit}
     </select>
 
     <select id="findById" resultType="GalleryImage">

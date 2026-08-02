@@ -27,11 +27,11 @@ const loading = ref(true)
 const errorMessage = ref('')
 const notFound = ref(false)
 
-const renderedMarkdown = computed(() => (project.value ? md.render(project.value.markdownContent) : ''))
-const primaryLinkHref = computed(() => project.value?.downloadUrl ?? project.value?.mainExternalUrl ?? '')
-const primaryLinkLabel = computed(() => project.value?.downloadLabel ?? project.value?.mainLinkLabel ?? '前往链接')
-const secondaryLinkHref = computed(() => project.value?.webVersionUrl ?? project.value?.secondaryExternalUrl ?? '')
-const secondaryLinkLabel = computed(() => project.value?.webVersionLabel ?? project.value?.secondaryLinkLabel ?? '更多链接')
+const renderedMarkdown = computed(() => project.value?.markdownContent ? md.render(project.value.markdownContent) : '')
+const primaryLinkHref = computed(() => project.value?.mainUrl ?? '')
+const primaryLinkLabel = computed(() => project.value?.mainLabel ?? '前往链接')
+const subLinkHref = computed(() => project.value?.subUrl ?? '')
+const subLinkLabel = computed(() => project.value?.subLabel ?? '更多链接')
 
 async function loadProject() {
   loading.value = true
@@ -124,13 +124,13 @@ watch(currentSlug, () => {
             </a>
 
             <a
-              v-if="secondaryLinkHref"
-              :href="secondaryLinkHref"
+              v-if="subLinkHref"
+              :href="subLinkHref"
               target="_blank"
               rel="noopener noreferrer"
               class="surface-button-secondary rounded-xl"
             >
-              {{ secondaryLinkLabel }}
+              {{ subLinkLabel }}
             </a>
           </div>
           </div>
@@ -144,7 +144,7 @@ watch(currentSlug, () => {
           </div>
         </div>
 
-      <article class="border-t border-gray-100 dark:border-white/5 pt-12">
+      <article v-if="renderedMarkdown" class="border-t border-gray-100 dark:border-white/5 pt-12">
         <h3 class="font-serif text-2xl text-gray-900 dark:text-gray-100 mb-6">项目介绍</h3>
         <div class="markdown-content text-sm md:text-base leading-relaxed text-gray-600 dark:text-gray-300" v-html="renderedMarkdown"></div>
       </article>

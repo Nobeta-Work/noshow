@@ -1,24 +1,29 @@
 <script setup lang="ts">
 import { onMounted, ref, nextTick } from 'vue'
-import { Pencil, RefreshCw, Trash2, Upload } from 'lucide-vue-next'
+import { LoaderCircle, Pencil, RefreshCw, Trash2, Upload } from 'lucide-vue-next'
 import { ApiError } from '@/types/api'
 import type { GalleryImageListItem } from '@/types/media'
 import { deleteAdminImage, getAdminImages, updateImageDisplayName, uploadAdminImage } from '@/api/media'
-import { convertImageToWebp } from '@/utils/webp'
+import { prepareImageUpload } from '@/utils/imageUpload'
 import Lightbox from '@/components/Lightbox.vue'
 
 const STORAGE_KEY = 'faramita-webp-enabled'
 
 const images = ref<GalleryImageListItem[]>([])
 const loading = ref(false)
+const loadingMore = ref(false)
 const uploading = ref(false)
 const errorMessage = ref('')
+const successMessage = ref('')
 const uploadInput = ref<HTMLInputElement | null>(null)
 const deletingId = ref<number | null>(null)
+const savingId = ref<number | null>(null)
 const editingId = ref<number | null>(null)
 const editingName = ref('')
 const editInput = ref<HTMLInputElement | null>(null)
 const lightboxIndex = ref<number | null>(null)
+const nextCursor = ref<number | null>(null)
+const hasMore = ref(false)
 
 const useWebp = ref(getSavedWebp())
 
@@ -44,36 +49,22 @@ function toggleWebp() {
   saveWebp(useWebp.value)
 }
 
-async function loadImages() {
-  loading.value = true
+async function loadImages(reset = true) {
+  if (loading.value || loadingMore.value) return
+  reset ? loading.value = true : loadingMore.value = true
   errorMessage.value = ''
 
   try {
-    images.value = await getAdminImages()
+    const page = await getAdminImages(reset ? null : nextCursor.value)
+    images.value = reset ? page.items : [...images.value, ...page.items]
+    nextCursor.value = page.nextCursor
+    hasMore.value = page.hasMore
   } catch (error) {
     errorMessage.value = error instanceof ApiError ? error.message : '图片列表加载失败'
   } finally {
     loading.value = false
+    loadingMore.value = false
   }
-}
-
-function measureImage(file: File) {
-  return new Promise<{ width: number; height: number }>((resolve, reject) => {
-    const objectUrl = URL.createObjectURL(file)
-    const img = new Image()
-
-    img.onload = () => {
-      URL.revokeObjectURL(objectUrl)
-      resolve({ width: img.naturalWidth, height: img.naturalHeight })
-    }
-
-    img.onerror = () => {
-      URL.revokeObjectURL(objectUrl)
-      reject(new Error('无法读取图片尺寸'))
-    }
-
-    img.src = objectUrl
-  })
 }
 
 async function handlePickFile(event: Event) {
@@ -83,15 +74,13 @@ async function handlePickFile(event: Event) {
 
   uploading.value = true
   errorMessage.value = ''
+  successMessage.value = ''
 
   try {
-    let uploadFile = file
-    if (useWebp.value) {
-      uploadFile = await convertImageToWebp(file)
-    }
-    const { width, height } = await measureImage(uploadFile)
+    const { uploadFile, width, height } = await prepareImageUpload(file, useWebp.value)
     await uploadAdminImage(uploadFile, width, height)
-    await loadImages()
+    successMessage.value = '图片上传成功'
+    await loadImages(true)
   } catch (error) {
     errorMessage.value = error instanceof ApiError ? error.message : '图片上传失败'
   } finally {
@@ -106,10 +95,12 @@ async function handleDelete(id: number) {
 
   deletingId.value = id
   errorMessage.value = ''
+  successMessage.value = ''
 
   try {
     await deleteAdminImage(id)
     images.value = images.value.filter((img) => img.id !== id)
+    successMessage.value = '图片已删除'
   } catch (error) {
     errorMessage.value = error instanceof ApiError ? error.message : '图片删除失败'
   } finally {
@@ -138,13 +129,18 @@ async function saveEdit(image: GalleryImageListItem) {
   }
 
   errorMessage.value = ''
+  successMessage.value = ''
+  savingId.value = image.id
 
   try {
     await updateImageDisplayName(image.id, name)
     image.displayName = name
+    successMessage.value = '展示名已保存'
     cancelEdit()
   } catch (error) {
     errorMessage.value = error instanceof ApiError ? error.message : '展示名更新失败'
+  } finally {
+    savingId.value = null
   }
 }
 
@@ -160,7 +156,7 @@ function openLightbox(index: number) {
   lightboxIndex.value = index
 }
 
-onMounted(loadImages)
+onMounted(() => loadImages(true))
 </script>
 
 <template>
@@ -181,11 +177,11 @@ onMounted(loadImages)
       </div>
 
       <div class="flex flex-wrap gap-3">
-        <button type="button" class="surface-button-secondary gap-2 px-5 py-3" @click="loadImages">
-          <RefreshCw class="w-4 h-4" />
+        <button type="button" class="surface-button-secondary gap-2 px-5 py-3" :disabled="loading || uploading" @click="loadImages(true)">
+          <RefreshCw class="w-4 h-4" :class="{ 'animate-spin': loading }" />
           刷新
         </button>
-        <label class="surface-button-primary gap-2 px-5 py-3 text-sm font-medium cursor-pointer">
+        <label class="surface-button-primary gap-2 px-5 py-3 text-sm font-medium cursor-pointer" :class="{ 'pointer-events-none opacity-60': uploading }">
           <Upload class="w-4 h-4" />
           上传图片
           <input ref="uploadInput" type="file" accept="image/*,.gif" class="hidden" @change="handlePickFile" />
@@ -193,15 +189,16 @@ onMounted(loadImages)
       </div>
     </div>
 
-    <p v-if="uploading" class="mb-6 rounded-2xl bg-emerald-500/10 px-4 py-3 text-sm text-emerald-600 dark:text-emerald-400">正在上传...</p>
+    <p v-if="uploading" class="mb-6 inline-flex items-center gap-2 rounded-2xl bg-emerald-500/10 px-4 py-3 text-sm text-emerald-600 dark:text-emerald-400"><LoaderCircle class="h-4 w-4 animate-spin" />正在处理并上传图片</p>
+    <p v-else-if="successMessage" class="mb-6 rounded-2xl bg-emerald-500/10 px-4 py-3 text-sm text-emerald-600 dark:text-emerald-400">{{ successMessage }}</p>
     <p v-if="errorMessage" class="mb-6 rounded-2xl bg-rose-500/10 px-4 py-3 text-sm text-rose-500">{{ errorMessage }}</p>
 
     <div v-if="loading" class="text-sm text-muted">正在加载图片...</div>
-    <div v-else-if="images.length === 0" class="rounded-3xl border border-dashed border-black/10 dark:border-white/10 p-10 text-center text-sm text-muted">
+    <div v-else-if="images.length === 0 && !errorMessage" class="rounded-3xl border border-dashed border-black/10 dark:border-white/10 p-10 text-center text-sm text-muted">
       暂无图片
     </div>
 
-    <div v-else class="columns-2 md:columns-3 lg:columns-4 gap-4 space-y-4">
+    <div v-else-if="images.length" class="columns-2 md:columns-3 lg:columns-4 gap-4 space-y-4">
       <article
         v-for="(image, index) in images"
         :key="image.id"
@@ -216,25 +213,27 @@ onMounted(loadImages)
         />
 
         <!-- Hover overlay -->
-        <div class="absolute inset-0 rounded-2xl bg-gradient-to-t from-black/70 via-black/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col justify-end p-4">
-          <div v-if="editingId === image.id" class="flex items-center gap-2 mb-1">
+        <div class="absolute inset-0 flex flex-col justify-end rounded-2xl bg-gradient-to-t from-black/70 via-black/10 to-transparent p-4 opacity-100 transition-opacity duration-300 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
+          <div v-if="editingId === image.id" class="mb-1 grid min-w-0 gap-2">
             <input
               ref="editInput"
               v-model="editingName"
-              class="w-full rounded-lg bg-white/20 px-2.5 py-1 text-sm text-white placeholder:text-white/50 outline-none backdrop-blur-sm"
+              class="min-w-0 w-full rounded-lg bg-white/20 px-2.5 py-1 text-sm text-white placeholder:text-white/50 outline-none backdrop-blur-sm"
               @keydown="onEditKeydown($event, image)"
               @click.stop
             />
-            <button class="shrink-0 rounded-lg bg-emerald-500 px-2 py-1 text-xs text-white" @click.stop="saveEdit(image)">保存</button>
-            <button class="shrink-0 rounded-lg bg-white/20 px-2 py-1 text-xs text-white/80" @click.stop="cancelEdit">取消</button>
+            <div class="flex gap-2">
+              <button class="rounded-lg bg-emerald-500 px-2.5 py-1 text-xs text-white disabled:opacity-60" :disabled="savingId === image.id" @click.stop="saveEdit(image)">{{ savingId === image.id ? '保存中' : '保存' }}</button>
+              <button class="rounded-lg bg-white/20 px-2.5 py-1 text-xs text-white/80" :disabled="savingId === image.id" @click.stop="cancelEdit">取消</button>
+            </div>
           </div>
           <template v-else>
-            <p class="text-sm font-medium text-white truncate flex items-center gap-1">
-              {{ image.displayName }}
-              <button class="shrink-0 text-white/60 hover:text-white" @click.stop="startEdit(image)">
+            <div class="flex min-w-0 items-center gap-2">
+              <p class="min-w-0 flex-1 truncate text-sm font-medium text-white" :title="image.displayName">{{ image.displayName }}</p>
+              <button class="shrink-0 rounded-lg bg-white/10 p-1.5 text-white/70 hover:bg-white/20 hover:text-white" aria-label="编辑展示名" @click.stop="startEdit(image)">
                 <Pencil class="w-3 h-3" />
               </button>
-            </p>
+            </div>
           </template>
           <p class="text-xs text-white/50">
             {{ image.width ?? '-' }} × {{ image.height ?? '-' }}
@@ -244,13 +243,20 @@ onMounted(loadImages)
 
         <!-- Delete button -->
         <button
-          class="absolute top-3 right-3 rounded-xl bg-rose-500/90 p-2 text-white opacity-0 group-hover:opacity-100 transition-opacity hover:bg-rose-600 disabled:opacity-50"
+          class="absolute right-3 top-3 rounded-xl bg-rose-500/90 p-2 text-white opacity-100 transition-opacity hover:bg-rose-600 disabled:opacity-50 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
           :disabled="deletingId === image.id"
           @click.stop="handleDelete(image.id)"
         >
           <Trash2 class="w-4 h-4" />
         </button>
       </article>
+    </div>
+
+    <div v-if="hasMore" class="flex justify-center pt-8">
+      <button type="button" class="surface-button-secondary gap-2 px-5 py-3 text-sm" :disabled="loadingMore" @click="loadImages(false)">
+        <LoaderCircle v-if="loadingMore" class="h-4 w-4 animate-spin" />
+        {{ loadingMore ? '加载中' : '加载更多图片' }}
+      </button>
     </div>
 
     <Lightbox

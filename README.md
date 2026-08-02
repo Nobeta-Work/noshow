@@ -305,23 +305,19 @@ spring:
 2. 新建 GUIDE
 3. 编辑 GUIDE
 
-当前 GUIDE 字段中最重要的是：
+GUIDE 字段统一分为：
 
-- `slug`
-- `title`
-- `description`
-- `markdownContent`
-- `mainLink`
-- `mainLinkLabel`
-- `secondaryLink`
-- `secondaryLinkLabel`
-- `status`
+- 列表展示：`title`、`subtitle`、`description`、`logoUrl`
+- 详情补充：`mainUrl`、`mainLabel`、`subUrl`、`subLabel`、`markdownContent`
+- 控制属性：`slug`、`status`、`sortOrder`、`createdBy/At`、`updatedBy/At`
 
-其中：
+`status` 支持三种状态：
 
-- 主链接必填
-- 副链接可不填
-- 如果副链接为空，公开页不会显示副按钮
+- `DRAFT`：草稿，不在公开列表展示
+- `PUBLISH`：正常发布，点击列表卡片后进入 `/guide/{slug}`
+- `REDIRECT`：直接跳转，公开展示但点击卡片后前往 `mainUrl`；只要求填写 `mainUrl`
+
+数据库主键 `id` 仅用于内部持久化和管理端编辑路由。旧下载链接、网页版链接、Action 类型和文件 ID 字段已移除。
 
 ---
 

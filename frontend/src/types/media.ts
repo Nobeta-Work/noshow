@@ -37,3 +37,9 @@ export interface GalleryUploadResult {
   width: number | null
   height: number | null
 }
+
+export interface CursorPage<T> {
+  items: T[]
+  nextCursor: number | null
+  hasMore: boolean
+}

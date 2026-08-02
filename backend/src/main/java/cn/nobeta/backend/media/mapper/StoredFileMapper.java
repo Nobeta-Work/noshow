@@ -9,7 +9,7 @@ import java.util.List;
 @Mapper
 public interface StoredFileMapper {
 
-    List<StoredFile> findAll();
+    List<StoredFile> findPage(@Param("beforeId") Long beforeId, @Param("limit") int limit);
 
     StoredFile findById(@Param("id") Long id);
 

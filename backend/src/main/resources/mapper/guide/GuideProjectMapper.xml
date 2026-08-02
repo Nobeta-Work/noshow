@@ -11,19 +11,11 @@
         subtitle,
         description,
         logo_url,
+        main_url,
+        main_label,
+        sub_url,
+        sub_label,
         markdown_content,
-        main_action_type,
-        main_external_url,
-        main_file_id,
-        main_link_label,
-        secondary_action_type,
-        secondary_external_url,
-        secondary_file_id,
-        secondary_link_label,
-        download_url,
-        download_label,
-        web_version_url,
-        web_version_label,
         status,
         sort_order,
         created_by,
@@ -63,19 +55,11 @@
             subtitle,
             description,
             logo_url,
+            main_url,
+            main_label,
+            sub_url,
+            sub_label,
             markdown_content,
-            main_action_type,
-            main_external_url,
-            main_file_id,
-            main_link_label,
-            secondary_action_type,
-            secondary_external_url,
-            secondary_file_id,
-            secondary_link_label,
-            download_url,
-            download_label,
-            web_version_url,
-            web_version_label,
             status,
             sort_order,
             created_by,
@@ -86,19 +70,11 @@
             #{subtitle},
             #{description},
             #{logoUrl},
+            #{mainUrl},
+            #{mainLabel},
+            #{subUrl},
+            #{subLabel},
             #{markdownContent},
-            #{mainActionType},
-            #{mainExternalUrl},
-            #{mainFileId},
-            #{mainLinkLabel},
-            #{secondaryActionType},
-            #{secondaryExternalUrl},
-            #{secondaryFileId},
-            #{secondaryLinkLabel},
-            #{downloadUrl},
-            #{downloadLabel},
-            #{webVersionUrl},
-            #{webVersionLabel},
             #{status},
             #{sortOrder},
             #{createdBy},
@@ -114,19 +90,11 @@
             subtitle = #{subtitle},
             description = #{description},
             logo_url = #{logoUrl},
+            main_url = #{mainUrl},
+            main_label = #{mainLabel},
+            sub_url = #{subUrl},
+            sub_label = #{subLabel},
             markdown_content = #{markdownContent},
-            main_action_type = #{mainActionType},
-            main_external_url = #{mainExternalUrl},
-            main_file_id = #{mainFileId},
-            main_link_label = #{mainLinkLabel},
-            secondary_action_type = #{secondaryActionType},
-            secondary_external_url = #{secondaryExternalUrl},
-            secondary_file_id = #{secondaryFileId},
-            secondary_link_label = #{secondaryLinkLabel},
-            download_url = #{downloadUrl},
-            download_label = #{downloadLabel},
-            web_version_url = #{webVersionUrl},
-            web_version_label = #{webVersionLabel},
             status = #{status},
             sort_order = #{sortOrder},
             updated_by = #{updatedBy},
@@ -134,20 +102,20 @@
         WHERE id = #{id}
     </update>
 
-    <select id="findPublishedList" resultType="GuideProject">
+    <select id="findPublicList" resultType="GuideProject">
         SELECT
             <include refid="GuideProjectColumns"/>
         FROM guide_project
-        WHERE status = 'PUBLISHED'
+        WHERE status IN ('PUBLISH', 'REDIRECT')
         ORDER BY sort_order ASC, updated_at DESC, id DESC
     </select>
 
-    <select id="findPublishedBySlug" parameterType="string" resultType="GuideProject">
+    <select id="findPublicBySlug" parameterType="string" resultType="GuideProject">
         SELECT
             <include refid="GuideProjectColumns"/>
         FROM guide_project
         WHERE slug = #{slug}
-          AND status = 'PUBLISHED'
+          AND status IN ('PUBLISH', 'REDIRECT')
         LIMIT 1
     </select>
 

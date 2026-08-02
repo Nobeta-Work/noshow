@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import type { GuideFormModel } from '@/types/guide'
+import MediaUrlField from '@/components/admin/MediaUrlField.vue'
 
 const form = defineModel<GuideFormModel>({ required: true })
+const isRedirect = computed(() => form.value.status === 'REDIRECT')
 
 defineProps<{
   title: string
@@ -34,7 +37,8 @@ defineEmits<{
             <span class="text-sm font-medium text-gray-700 dark:text-gray-200">状态</span>
             <select v-model="form.status" class="surface-input">
               <option value="DRAFT">DRAFT</option>
-              <option value="PUBLISHED">PUBLISHED</option>
+              <option value="PUBLISH">PUBLISH</option>
+              <option value="REDIRECT">REDIRECT</option>
             </select>
             <span v-if="fieldErrors?.status" class="text-xs text-rose-500">{{ fieldErrors.status }}</span>
           </label>
@@ -61,11 +65,13 @@ defineEmits<{
         </label>
 
         <div class="grid gap-6 md:grid-cols-2">
-          <label class="grid gap-2">
-            <span class="text-sm font-medium text-gray-700 dark:text-gray-200">Logo URL</span>
-            <input v-model="form.logoUrl" type="url" class="surface-input" placeholder="https://..." />
-            <span v-if="fieldErrors?.logoUrl" class="text-xs text-rose-500">{{ fieldErrors.logoUrl }}</span>
-          </label>
+          <MediaUrlField
+            v-model="form.logoUrl"
+            label="Logo URL"
+            kind="image"
+            placeholder="上传、从画廊选择或直接填写 URL"
+            :error="fieldErrors?.logoUrl"
+          />
 
           <label class="grid gap-2">
             <span class="text-sm font-medium text-gray-700 dark:text-gray-200">排序值</span>
@@ -76,98 +82,44 @@ defineEmits<{
       </div>
 
       <div class="surface-panel grid gap-6 rounded-3xl p-6 md:p-8">
-        <div class="grid gap-6 md:grid-cols-2">
-          <label class="grid gap-2">
-            <span class="text-sm font-medium text-gray-700 dark:text-gray-200">主链接类型</span>
-            <select v-model="form.mainActionType" class="surface-input">
-              <option value="EXTERNAL_URL">EXTERNAL_URL</option>
-              <option value="FILE">FILE</option>
-            </select>
-            <span v-if="fieldErrors?.mainActionType" class="text-xs text-rose-500">{{ fieldErrors.mainActionType }}</span>
-          </label>
-
-          <label class="grid gap-2">
-            <span class="text-sm font-medium text-gray-700 dark:text-gray-200">主链接地址</span>
-            <input v-model="form.mainExternalUrl" type="text" class="surface-input" placeholder="/f/2026/04/07/xxx.apk 或 https://..." />
-            <span v-if="fieldErrors?.mainExternalUrl" class="text-xs text-rose-500">{{ fieldErrors.mainExternalUrl }}</span>
-          </label>
-        </div>
+        <p v-if="isRedirect" class="text-sm text-muted">
+          REDIRECT 状态会在列表页直接跳转到主链接，其他详情字段不会保存。
+        </p>
 
         <div class="grid gap-6 md:grid-cols-2">
-          <label class="grid gap-2">
+          <MediaUrlField
+            v-model="form.mainUrl"
+            label="主链接 URL"
+            kind="file"
+            placeholder="上传、从文件库选择或直接填写 URL"
+            :error="fieldErrors?.mainUrl"
+          />
+
+          <label v-if="!isRedirect" class="grid gap-2">
             <span class="text-sm font-medium text-gray-700 dark:text-gray-200">主链接文案</span>
-            <input v-model="form.mainLinkLabel" type="text" class="surface-input" placeholder="前往主链接" />
-            <span v-if="fieldErrors?.mainLinkLabel" class="text-xs text-rose-500">{{ fieldErrors.mainLinkLabel }}</span>
-          </label>
-
-          <label class="grid gap-2">
-            <span class="text-sm font-medium text-gray-700 dark:text-gray-200">主文件 ID</span>
-            <input v-model.number="form.mainFileId" type="number" min="0" class="surface-input" placeholder="可选" />
-            <span v-if="fieldErrors?.mainFileId" class="text-xs text-rose-500">{{ fieldErrors.mainFileId }}</span>
+            <input v-model="form.mainLabel" type="text" class="surface-input" placeholder="前往主链接" />
+            <span v-if="fieldErrors?.mainLabel" class="text-xs text-rose-500">{{ fieldErrors.mainLabel }}</span>
           </label>
         </div>
 
-        <div class="grid gap-6 md:grid-cols-2">
-          <label class="grid gap-2">
-            <span class="text-sm font-medium text-gray-700 dark:text-gray-200">副链接类型</span>
-            <select v-model="form.secondaryActionType" class="surface-input">
-              <option value="EXTERNAL_URL">EXTERNAL_URL</option>
-              <option value="FILE">FILE</option>
-            </select>
-            <span v-if="fieldErrors?.secondaryActionType" class="text-xs text-rose-500">{{ fieldErrors.secondaryActionType }}</span>
-          </label>
+        <div v-if="!isRedirect" class="grid gap-6 md:grid-cols-2">
+          <MediaUrlField
+            v-model="form.subUrl"
+            label="副链接 URL"
+            kind="file"
+            placeholder="上传、从文件库选择或直接填写 URL"
+            :error="fieldErrors?.subUrl"
+          />
 
-          <label class="grid gap-2">
-            <span class="text-sm font-medium text-gray-700 dark:text-gray-200">副链接地址</span>
-            <input v-model="form.secondaryExternalUrl" type="text" class="surface-input" placeholder="/guide/... 或 https://..." />
-            <span v-if="fieldErrors?.secondaryExternalUrl" class="text-xs text-rose-500">{{ fieldErrors.secondaryExternalUrl }}</span>
-          </label>
-        </div>
-
-        <div class="grid gap-6 md:grid-cols-2">
           <label class="grid gap-2">
             <span class="text-sm font-medium text-gray-700 dark:text-gray-200">副链接文案</span>
-            <input v-model="form.secondaryLinkLabel" type="text" class="surface-input" placeholder="前往副链接" />
-            <span v-if="fieldErrors?.secondaryLinkLabel" class="text-xs text-rose-500">{{ fieldErrors.secondaryLinkLabel }}</span>
-          </label>
-
-          <label class="grid gap-2">
-            <span class="text-sm font-medium text-gray-700 dark:text-gray-200">副文件 ID</span>
-            <input v-model.number="form.secondaryFileId" type="number" min="0" class="surface-input" placeholder="可选" />
-            <span v-if="fieldErrors?.secondaryFileId" class="text-xs text-rose-500">{{ fieldErrors.secondaryFileId }}</span>
-          </label>
-        </div>
-
-        <div class="grid gap-6 md:grid-cols-2">
-          <label class="grid gap-2">
-            <span class="text-sm font-medium text-gray-700 dark:text-gray-200">下载地址</span>
-            <input v-model="form.downloadUrl" type="text" class="surface-input" placeholder="/downloads/..." />
-            <span v-if="fieldErrors?.downloadUrl" class="text-xs text-rose-500">{{ fieldErrors.downloadUrl }}</span>
-          </label>
-
-          <label class="grid gap-2">
-            <span class="text-sm font-medium text-gray-700 dark:text-gray-200">下载文案</span>
-            <input v-model="form.downloadLabel" type="text" class="surface-input" placeholder="下载 Faramita Worlds 安装包" />
-            <span v-if="fieldErrors?.downloadLabel" class="text-xs text-rose-500">{{ fieldErrors.downloadLabel }}</span>
-          </label>
-        </div>
-
-        <div class="grid gap-6 md:grid-cols-2">
-          <label class="grid gap-2">
-            <span class="text-sm font-medium text-gray-700 dark:text-gray-200">网页版地址</span>
-            <input v-model="form.webVersionUrl" type="text" class="surface-input" placeholder="/guide/... 或 https://..." />
-            <span v-if="fieldErrors?.webVersionUrl" class="text-xs text-rose-500">{{ fieldErrors.webVersionUrl }}</span>
-          </label>
-
-          <label class="grid gap-2">
-            <span class="text-sm font-medium text-gray-700 dark:text-gray-200">网页版文案</span>
-            <input v-model="form.webVersionLabel" type="text" class="surface-input" placeholder="前往网页版" />
-            <span v-if="fieldErrors?.webVersionLabel" class="text-xs text-rose-500">{{ fieldErrors.webVersionLabel }}</span>
+            <input v-model="form.subLabel" type="text" class="surface-input" placeholder="更多信息" />
+            <span v-if="fieldErrors?.subLabel" class="text-xs text-rose-500">{{ fieldErrors.subLabel }}</span>
           </label>
         </div>
       </div>
 
-      <div class="surface-panel grid gap-2 rounded-3xl p-6 md:p-8">
+      <div v-if="!isRedirect" class="surface-panel grid gap-2 rounded-3xl p-6 md:p-8">
         <span class="text-sm font-medium text-gray-700 dark:text-gray-200">Markdown 内容</span>
         <textarea v-model="form.markdownContent" rows="18" class="surface-input px-4 py-4 font-mono text-sm" placeholder="# 项目介绍" />
         <span v-if="fieldErrors?.markdownContent" class="text-xs text-rose-500">{{ fieldErrors.markdownContent }}</span>

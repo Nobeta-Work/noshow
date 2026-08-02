@@ -12,6 +12,7 @@ const loading = ref(true)
 const ready = ref(false)
 const submitting = ref(false)
 const errorMessage = ref('')
+const successMessage = ref('')
 const fieldErrors = ref<Record<string, string>>({})
 const form = ref(createEmptyGuideForm())
 
@@ -20,6 +21,7 @@ const guideId = Number(route.params.id)
 async function loadGuide() {
   loading.value = true
   errorMessage.value = ''
+  successMessage.value = ''
 
   try {
     const guide = await getAdminGuideDetail(guideId)
@@ -36,10 +38,12 @@ async function loadGuide() {
 async function handleSubmit() {
   submitting.value = true
   errorMessage.value = ''
+  successMessage.value = ''
   fieldErrors.value = {}
 
   try {
     await updateAdminGuide(guideId, toGuideUpsertRequest(form.value))
+    successMessage.value = 'GUIDE 已保存'
   } catch (error) {
     if (error instanceof ApiError) {
       errorMessage.value = error.message
@@ -75,6 +79,9 @@ onMounted(loadGuide)
   </section>
 
   <div v-else>
+    <p v-if="successMessage" class="max-w-5xl mx-auto mt-8 rounded-2xl bg-emerald-500/10 px-6 py-3 text-sm text-emerald-600 dark:text-emerald-400">
+      {{ successMessage }}
+    </p>
     <p v-if="errorMessage" class="max-w-5xl mx-auto mt-8 px-6 rounded-2xl bg-rose-500/10 py-3 text-sm text-rose-500">
       {{ errorMessage }}
     </p>

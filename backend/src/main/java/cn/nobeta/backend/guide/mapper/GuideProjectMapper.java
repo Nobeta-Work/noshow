@@ -19,7 +19,7 @@ public interface GuideProjectMapper {
 
     int update(GuideProject guideProject);
 
-    List<GuideProject> findPublishedList();
+    List<GuideProject> findPublicList();
 
-    GuideProject findPublishedBySlug(@Param("slug") String slug);
+    GuideProject findPublicBySlug(@Param("slug") String slug);
 }
