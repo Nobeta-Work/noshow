@@ -27,6 +27,8 @@ public class StoredFileService {
 
     private static final Logger log = LoggerFactory.getLogger(StoredFileService.class);
 
+    private static final Logger log = LoggerFactory.getLogger(StoredFileService.class);
+
     private final StoredFileMapper storedFileMapper;
     private final MediaStorageService mediaStorageService;
     private final UploadProperties uploadProperties;
@@ -63,6 +65,9 @@ public class StoredFileService {
         log.info("Uploading file: originalFilename={}, extension={}, size={}, contentType={}, uploadedBy={}",
             originalFilename, extension, multipartFile.getSize(), multipartFile.getContentType(), principal.getId());
 
+        log.info("Uploading file: originalFilename={}, extension={}, size={}, contentType={}, uploadedBy={}",
+            originalFilename, extension, multipartFile.getSize(), multipartFile.getContentType(), principal.getId());
+
         validateExtension(extension, uploadProperties.getFileAllowedExtensions(), "FILE_EXTENSION_NOT_ALLOWED");
         validateSize(multipartFile.getSize(), uploadProperties.getFileMaxFileSizeMb(), "FILE_TOO_LARGE");
 
@@ -79,6 +84,7 @@ public class StoredFileService {
 
         storedFileMapper.insert(storedFile);
         log.info("File record inserted: id={}, storageKey={}", storedFile.getId(), storedFile.getStorageKey());
+        log.info("File record inserted: id={}, storageKey={}", storedFile.getId(), storedFile.getStorageKey());
 
         return new StoredFileUploadResponse(storedFile.getId(), downloadUrl(storedFile.getStorageKey()));
     }
@@ -93,16 +99,21 @@ public class StoredFileService {
 
     public void deleteById(Long id) {
         log.info("Deleting file: id={}", id);
+        log.info("Deleting file: id={}", id);
         StoredFile storedFile = requireById(id);
         Path path = mediaStorageService.resolve(storedFile.getStorageKey());
         try {
             boolean deleted = Files.deleteIfExists(path);
             log.info("File deleted from disk: path={}, deleted={}", path, deleted);
+            boolean deleted = Files.deleteIfExists(path);
+            log.info("File deleted from disk: path={}, deleted={}", path, deleted);
         } catch (IOException ex) {
+            log.error("Failed to delete file: path={}, error={}", path, ex.getMessage(), ex);
             log.error("Failed to delete file: path={}, error={}", path, ex.getMessage(), ex);
             throw new BusinessException(HttpStatus.INTERNAL_SERVER_ERROR, "FILE_DELETE_FAILED", "文件删除失败");
         }
         storedFileMapper.deleteById(id);
+        log.info("File record deleted: id={}", id);
         log.info("File record deleted: id={}", id);
     }
 

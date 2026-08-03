@@ -27,6 +27,7 @@ import java.util.Map;
 public class AdminGalleryImageController {
 
     private static final Logger log = LoggerFactory.getLogger(AdminGalleryImageController.class);
+    private static final Logger log = LoggerFactory.getLogger(AdminGalleryImageController.class);
     private final GalleryImageService galleryImageService;
 
     public AdminGalleryImageController(GalleryImageService galleryImageService) {
@@ -50,11 +51,13 @@ public class AdminGalleryImageController {
         @AuthenticationPrincipal AdminUserPrincipal principal
     ) {
         log.info("POST /api/admin/images: filename={}, size={}", file.getOriginalFilename(), file.getSize());
+        log.info("POST /api/admin/images: filename={}, size={}", file.getOriginalFilename(), file.getSize());
         return ApiResponse.success("图片上传成功", galleryImageService.upload(file, width, height, principal));
     }
 
     @DeleteMapping("/{id}")
     public ApiResponse<Void> delete(@PathVariable Long id) {
+        log.info("DELETE /api/admin/images/{}", id);
         log.info("DELETE /api/admin/images/{}", id);
         galleryImageService.deleteById(id);
         return ApiResponse.success("图片已删除", null);
@@ -65,6 +68,7 @@ public class AdminGalleryImageController {
         @PathVariable Long id,
         @RequestBody Map<String, String> body
     ) {
+        log.info("PATCH /api/admin/images/{}: displayName={}", id, body.get("displayName"));
         log.info("PATCH /api/admin/images/{}: displayName={}", id, body.get("displayName"));
         galleryImageService.updateDisplayName(id, body.get("displayName"));
         return ApiResponse.success("展示名已更新", null);

@@ -1,0 +1,52 @@
+spring:
+  application:
+    name: faramita-backend
+  profiles:
+    active: dev
+  datasource:
+    url: ${faramita.datasource.url}
+    username: ${faramita.datasource.username}
+    password: ${faramita.datasource.password}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  jackson:
+    time-zone: Asia/Shanghai
+    date-format: yyyy-MM-dd HH:mm:ss
+  servlet:
+    multipart:
+      max-file-size: ${faramita.upload.hard-max-file-size}
+      max-request-size: ${faramita.upload.hard-max-request-size}
+
+server:
+  port: ${faramita.server.port}
+  servlet:
+    session:
+      cookie:
+        http-only: ${faramita.session.cookie.http-only}
+        secure: ${faramita.session.cookie.secure}
+        same-site: ${faramita.session.cookie.same-site}
+
+mybatis:
+  mapper-locations: classpath*:mapper/**/*.xml
+  type-aliases-package: online.faramita.backend.auth.model,online.faramita.backend.guide.model,online.faramita.backend.media.model
+  configuration:
+    map-underscore-to-camel-case: true
+
+app:
+  cors:
+    allowed-origins: ${faramita.cors.allowed-origins}
+  storage:
+    root-path: ${faramita.storage.root-path}
+  upload:
+    image-allowed-extensions: ${faramita.upload.image-allowed-extensions}
+    file-allowed-extensions: ${faramita.upload.file-allowed-extensions}
+    image-max-file-size-mb: ${faramita.upload.image-max-file-size-mb}
+    file-max-file-size-mb: ${faramita.upload.file-max-file-size-mb}
+  init-admin:
+    enabled: ${faramita.init-admin.enabled}
+    username: ${faramita.init-admin.username}
+    password: ${faramita.init-admin.password}
+    display-name: ${faramita.init-admin.display-name}
+
+logging:
+  level:
+    online.faramita.backend: ${faramita.logging.level}

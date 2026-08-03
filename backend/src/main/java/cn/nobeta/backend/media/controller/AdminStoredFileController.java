@@ -23,6 +23,7 @@ import org.springframework.web.multipart.MultipartFile;
 public class AdminStoredFileController {
 
     private static final Logger log = LoggerFactory.getLogger(AdminStoredFileController.class);
+    private static final Logger log = LoggerFactory.getLogger(AdminStoredFileController.class);
     private final StoredFileService storedFileService;
 
     public AdminStoredFileController(StoredFileService storedFileService) {
@@ -44,11 +45,13 @@ public class AdminStoredFileController {
         @AuthenticationPrincipal AdminUserPrincipal principal
     ) {
         log.info("POST /api/admin/files: filename={}, size={}", file.getOriginalFilename(), file.getSize());
+        log.info("POST /api/admin/files: filename={}, size={}", file.getOriginalFilename(), file.getSize());
         return ApiResponse.success("文件上传成功", storedFileService.upload(file, principal));
     }
 
     @DeleteMapping("/{id}")
     public ApiResponse<Void> delete(@PathVariable Long id) {
+        log.info("DELETE /api/admin/files/{}", id);
         log.info("DELETE /api/admin/files/{}", id);
         storedFileService.deleteById(id);
         return ApiResponse.success("文件已删除", null);
