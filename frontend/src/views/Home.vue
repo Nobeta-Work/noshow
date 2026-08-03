@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUpRight, Compass } from 'lucide-vue-next'
 import { RouterLink } from 'vue-router'
 import { getPublicGuides } from '@/api/guides'
 import { useTheme } from '@/composables/useTheme'
-import { GUIDE_PROJECTS } from '@/config/guideProjects'
+import { GUIDE_DATA_SOURCE, getPublicGuideProjects } from '@/config/guideProjects'
 import type { GuidePublicListItem } from '@/types/guide'
 
 type PortalGuide = Pick<GuidePublicListItem, 'slug' | 'title' | 'subtitle' | 'description' | 'logoUrl' | 'status' | 'mainUrl'>
@@ -13,7 +13,7 @@ const pageRoot = ref<HTMLElement | null>(null)
 const canvasRef = ref<HTMLCanvasElement | null>(null)
 const viewportWidth = ref(1440)
 const viewportHeight = ref(900)
-const guides = ref<PortalGuide[]>([...GUIDE_PROJECTS])
+const guides = ref<PortalGuide[]>(getPublicGuideProjects())
 const activePage = ref(0)
 const flagPage = ref(1)
 const isTransitioning = ref(false)
@@ -50,10 +50,16 @@ let touchStartX = 0
 let touchStartY = 0
 
 async function loadGuides() {
+  const staticGuides = getPublicGuideProjects()
+  if (GUIDE_DATA_SOURCE === 'STATIC') {
+    guides.value = staticGuides
+    return
+  }
+
   try {
     guides.value = await getPublicGuides()
   } catch {
-    guides.value = [...GUIDE_PROJECTS]
+    guides.value = staticGuides
   }
 }
 

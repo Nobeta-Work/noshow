@@ -7,12 +7,20 @@ import type {
   GuideUpsertRequest,
 } from '@/types/guide'
 
-export function getPublicGuides() {
-  return request<GuidePublicListItem[]>('/api/public/guides')
+export async function getPublicGuides() {
+  const guides = await request<GuidePublicListItem[]>('/api/public/guides')
+  if (!Array.isArray(guides)) {
+    throw new Error('Guide 列表接口返回了无效数据')
+  }
+  return guides
 }
 
-export function getPublicGuideDetail(slug: string) {
-  return request<GuidePublicDetail>(`/api/public/guides/${slug}`)
+export async function getPublicGuideDetail(slug: string) {
+  const guide = await request<GuidePublicDetail>(`/api/public/guides/${slug}`)
+  if (!guide || typeof guide !== 'object' || typeof guide.slug !== 'string') {
+    throw new Error('Guide 详情接口返回了无效数据')
+  }
+  return guide
 }
 
 export function getAdminGuides() {
