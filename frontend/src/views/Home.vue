@@ -338,7 +338,7 @@ function drawOcean(
     const depth = layer / (OCEAN_LINE_COUNT - 1)
     const phase = seededUnit(seed) * Math.PI * 2
     const direction = seededUnit(seed + 1) > 0.5 ? 1 : -1
-    const speed = 0.34 + seededUnit(seed + 2) * 0.72
+    const speed = 2 + seededUnit(seed + 2) * 0.72
     const laneJitter = (seededUnit(seed + 3) - 0.5) * (compact ? 2 : 3)
     const laneY = seaY + (depth - 0.5) * bandHeight + laneJitter
     const longFrequency = 0.0052 + seededUnit(seed + 4) * 0.0043
@@ -682,7 +682,7 @@ onUnmounted(() => {
 .guide-copy { min-width: 0; display: grid; gap: .3rem; }
 .guide-heading { display: flex; align-items: baseline; gap: .52rem; min-width: 0; white-space: nowrap; }
 .guide-title { overflow: hidden; font-family: var(--font-serif); font-size: clamp(1.05rem, 1.3vw, 1.24rem); font-weight: 500; line-height: 1.08; letter-spacing: .015em; text-overflow: ellipsis; white-space: nowrap; }
-.guide-subtitle { flex: 0 1 auto; overflow: hidden; color: var(--ink-soft); font-size: .66rem; line-height: 1.2; letter-spacing: .09em; text-overflow: ellipsis; white-space: nowrap; }
+.guide-subtitle { flex: 0 1 auto; overflow: hidden; color: var(--ink-soft); font-size: .76rem; line-height: 1.2; letter-spacing: .09em; text-overflow: ellipsis; white-space: nowrap; }
 .guide-description { overflow: hidden; color: var(--ink-soft); font-size: .67rem; line-height: 1.25; letter-spacing: .055em; text-overflow: ellipsis; white-space: nowrap; }
 .guide-arrow { color: var(--ink-soft); transition: color 260ms ease, transform 260ms ease; }
 .guide-card:hover .guide-arrow, .guide-card:focus-within .guide-arrow { color: var(--aqua); transform: translate(.12rem, -.12rem); }

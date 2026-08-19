@@ -1,13 +1,19 @@
 <template>
   <footer class="filing-footer">
-    <a
+    <p><a
+      href="https://github.com/Nobeta-Work/noshow"
+      class="filing-link"
+    >
+      Version: 0.4.1
+    </a></p>
+    <p><a
       href="https://beian.miit.gov.cn/"
       target="_blank"
       rel="noopener noreferrer"
       class="filing-link"
     >
       闽ICP备2025117098号
-    </a>
+    </a></p>
   </footer>
 </template>
 
@@ -15,19 +21,20 @@
 .filing-footer {
   position: fixed;
   z-index: 30;
-  right: clamp(.75rem, 1.8vw, 1.75rem);
+  right: clamp(.75rem, 1.8vw, .75rem);
   bottom: max(.7rem, env(safe-area-inset-bottom));
   pointer-events: none;
+  text-align: right;
 }
 
 .filing-link {
   display: block;
-  color: var(--portal-ink-soft);
-  font-size: .62rem;
+  color: var(--portal-accent);
+  font-size: .8rem;
   line-height: 1.4;
   letter-spacing: .08em;
   text-decoration: none;
-  opacity: .62;
+  opacity: 1;
   pointer-events: auto;
   transition: color 220ms ease, opacity 220ms ease;
 }
@@ -37,6 +44,7 @@
   color: var(--portal-accent);
   opacity: 1;
   outline: none;
+  text-decoration: underline;
 }
 
 .filing-link:focus-visible {

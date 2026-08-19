@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onUnmounted, ref } from 'vue'
-import { ArrowUpRight, Check, Github, Mail, Menu, X } from 'lucide-vue-next'
+import { ArrowUpRight, Check, Github, Mail, Menu, X, Home, Image, Settings } from 'lucide-vue-next'
 import ThemeToggle from '@/components/ThemeToggle.vue'
 
 const isMenuOpen = ref(false)
@@ -9,9 +9,9 @@ const contactEmail = 'qw1450975458@163.com'
 let copyResetTimer: ReturnType<typeof setTimeout> | undefined
 
 const links = [
-  { label: '首页', to: '/' },
-  { label: '画廊', to: '/gallery' },
-  { label: '管理', to: '/admin' },
+  { label: '首页', to: '/', icon: Home },
+  { label: '画廊', to: '/gallery', icon: Image },
+  { label: '管理', to: '/admin', icon: Settings },
 ]
 
 async function copyEmail() {
@@ -57,6 +57,7 @@ onUnmounted(() => window.clearTimeout(copyResetTimer))
           class="nav-link"
           exact-active-class="is-active"
         >
+          <component :is="link.icon" :size="15" :stroke-width="1.35" aria-hidden="true"/>
           {{ link.label }}
         </RouterLink>
       </nav>
@@ -141,7 +142,7 @@ onUnmounted(() => window.clearTimeout(copyResetTimer))
   z-index: 60;
   height: 4.75rem;
   color: var(--header-ink);
-  border-bottom: 1px solid var(--header-border);
+  border-bottom: 4px dashed var(--header-border);
   background: var(--header-bg);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
@@ -202,6 +203,7 @@ onUnmounted(() => window.clearTimeout(copyResetTimer))
   letter-spacing: 0.16em;
   text-decoration: none;
   transition: color 220ms ease;
+  gap: 0.4rem;
 }
 
 .nav-link::after {
