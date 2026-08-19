@@ -27,7 +27,6 @@ import java.util.Map;
 public class AdminGalleryImageController {
 
     private static final Logger log = LoggerFactory.getLogger(AdminGalleryImageController.class);
-    private static final Logger log = LoggerFactory.getLogger(AdminGalleryImageController.class);
     private final GalleryImageService galleryImageService;
 
     public AdminGalleryImageController(GalleryImageService galleryImageService) {

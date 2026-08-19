@@ -8,8 +8,8 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-serif: Georgia, 'Noto Serif SC', 'Songti SC', serif;
-  --font-sans: 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+  --font-serif: 'Agbalumo', 'ZCOOL KuaiLe', 'Noto Serif SC', 'Songti SC', serif;
+  --font-sans: 'Agbalumo', 'ZCOOL KuaiLe', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
   --ease-out-expo: cubic-bezier(0.19, 1, 0.22, 1);
   --ease-in-out-soft: cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -50,8 +50,8 @@
   }
 
   .dark {
-    --bg-primary: #05090b;
-    --bg-secondary: #0b1012;
+    --bg-primary: #06110f;
+    --bg-secondary: #0b1715;
     --text-primary: #edf3ee;
     --text-secondary: rgba(237, 243, 238, 0.68);
     --text-tertiary: rgba(237, 243, 238, 0.46);
@@ -59,26 +59,26 @@
     --border-hover: rgba(255, 255, 255, 0.16);
     --shadow-soft: 0 8px 40px -4px rgba(0, 0, 0, 0.8);
     --accent-color: #7fe6e0;
-    --surface-glass: rgba(15, 20, 27, 0.82);
-    --surface-solid: #121820;
-    --surface-control: rgba(18, 24, 32, 0.9);
+    --surface-glass: rgba(10, 21, 19, 0.82);
+    --surface-solid: #0f1e1b;
+    --surface-control: rgba(12, 24, 22, 0.9);
     --surface-hover: rgba(237, 243, 238, 0.07);
     --portal-ink: #edf3ee;
     --portal-ink-soft: rgba(237, 243, 238, 0.58);
     --portal-ink-faint: rgba(237, 243, 238, 0.3);
     --portal-accent: #7fe6e0;
-    --portal-surface: rgba(5, 9, 11, 0.32);
+    --portal-surface: rgba(6, 17, 15, 0.32);
     --portal-surface-soft: rgba(237, 243, 238, 0.06);
     --portal-border: rgba(237, 243, 238, 0.72);
     --portal-border-soft: rgba(237, 243, 238, 0.2);
     --portal-accent-wash: rgba(127, 230, 224, 0.07);
-    --portal-flag-ink: #05090b;
+    --portal-flag-ink: #06110f;
     --portal-dot: rgba(237, 243, 238, 0.42);
     --portal-noise-opacity: 0.16;
     --portal-noise-blend: screen;
-    --portal-home-background: radial-gradient(circle at 50% 34%, rgba(47, 74, 75, 0.17), transparent 34%), #05090b;
-    --portal-header-bg: rgba(5, 9, 11, 0.82);
-    --portal-header-mobile-bg: rgba(5, 9, 11, 0.96);
+    --portal-home-background: radial-gradient(circle at 50% 34%, rgba(49, 92, 86, 0.22), transparent 34%), #06110f;
+    --portal-header-bg: rgba(6, 17, 15, 0.82);
+    --portal-header-mobile-bg: rgba(6, 17, 15, 0.96);
   }
 
   html {
@@ -140,7 +140,7 @@
   }
 
   .surface-button-primary {
-    @apply inline-flex items-center justify-center rounded-full bg-gray-900 text-white hover:bg-black transition-colors disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#1a212a] dark:text-white dark:hover:bg-[#242d38] dark:border dark:border-white/10;
+    @apply inline-flex items-center justify-center rounded-full bg-gray-900 text-white hover:bg-black transition-colors disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#152622] dark:text-white dark:hover:bg-[#1f322d] dark:border dark:border-white/10;
   }
 
   .surface-button-secondary {

@@ -27,8 +27,6 @@ public class GalleryImageService {
 
     private static final Logger log = LoggerFactory.getLogger(GalleryImageService.class);
 
-    private static final Logger log = LoggerFactory.getLogger(GalleryImageService.class);
-
     private final GalleryImageMapper galleryImageMapper;
     private final MediaStorageService mediaStorageService;
     private final UploadProperties uploadProperties;
@@ -70,9 +68,6 @@ public class GalleryImageService {
         log.info("Uploading image: originalFilename={}, extension={}, size={}, contentType={}, uploadedBy={}",
             originalFilename, extension, multipartFile.getSize(), multipartFile.getContentType(), principal.getId());
 
-        log.info("Uploading image: originalFilename={}, extension={}, size={}, contentType={}, uploadedBy={}",
-            originalFilename, extension, multipartFile.getSize(), multipartFile.getContentType(), principal.getId());
-
         validateExtension(extension, uploadProperties.getImageAllowedExtensions(), "IMAGE_EXTENSION_NOT_ALLOWED");
         validateSize(multipartFile.getSize(), uploadProperties.getImageMaxFileSizeMb(), "IMAGE_TOO_LARGE");
 
@@ -90,8 +85,6 @@ public class GalleryImageService {
         galleryImage.setUploadedBy(principal.getId());
 
         galleryImageMapper.insert(galleryImage);
-        log.info("Image record inserted: id={}, storageKey={}", galleryImage.getId(), galleryImage.getStorageKey());
-
         log.info("Image record inserted: id={}, storageKey={}", galleryImage.getId(), galleryImage.getStorageKey());
 
         return new GalleryImageUploadResponse(galleryImage.getId(), downloadUrl(galleryImage));
@@ -113,27 +106,21 @@ public class GalleryImageService {
         try {
             boolean deleted = Files.deleteIfExists(path);
             log.info("Image file deleted: path={}, deleted={}", path, deleted);
-            boolean deleted = Files.deleteIfExists(path);
-            log.info("Image file deleted: path={}, deleted={}", path, deleted);
         } catch (IOException ex) {
-            log.error("Failed to delete image file: path={}, error={}", path, ex.getMessage(), ex);
             log.error("Failed to delete image file: path={}, error={}", path, ex.getMessage(), ex);
             throw new BusinessException(HttpStatus.INTERNAL_SERVER_ERROR, "IMAGE_DELETE_FAILED", "图片文件删除失败");
         }
         galleryImageMapper.deleteById(id);
         log.info("Image record deleted: id={}", id);
-        log.info("Image record deleted: id={}", id);
     }
 
     public void updateDisplayName(Long id, String displayName) {
-        log.info("Updating image displayName: id={}, displayName={}", id, displayName);
         log.info("Updating image displayName: id={}, displayName={}", id, displayName);
         if (displayName == null || displayName.isBlank()) {
             throw new BusinessException(HttpStatus.BAD_REQUEST, "DISPLAY_NAME_REQUIRED", "展示名不能为空");
         }
         requireById(id);
         galleryImageMapper.updateDisplayName(id, displayName.trim());
-        log.info("Image displayName updated: id={}", id);
         log.info("Image displayName updated: id={}", id);
     }
 

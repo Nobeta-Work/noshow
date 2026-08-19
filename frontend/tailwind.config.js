@@ -6,10 +6,10 @@ export default {
   ],
   theme: {
     extend: {
-      // 扩展字体配置
+      // 扩展字体配置（英文优先 Agbalumo，中文 ZCOOL KuaiLe）
       fontFamily: {
-        'serif': ['Noto Serif SC', 'Playfair Display', 'serif'],
-        'sans': ['-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+        'serif': ['Agbalumo', 'ZCOOL KuaiLe', 'Noto Serif SC', 'serif'],
+        'sans': ['Agbalumo', 'ZCOOL KuaiLe', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
       },
     },
   },

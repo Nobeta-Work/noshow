@@ -596,12 +596,16 @@ onUnmounted(() => {
       <div class="boat-track">
         <button type="button" class="boat" :class="`is-${boatWrapPhase}`" :style="boatStyle" :disabled="isTransitioning" aria-label="下一页" @click="goNext">
           <div class="boat-drawing">
+            <svg class="boat-svg" viewBox="0 0 104 85" fill="none" aria-hidden="true">
+              <line class="boat-part-mast" x1="49.6" y1="1" x2="49.6" y2="58" />
+              <line class="boat-part-mast boat-part-mast-faint" x1="51.1" y1="1.5" x2="51.1" y2="58" />
+              <path class="boat-part-hull" d="M2.6 55.6 L100.6 53.8 L84.5 74.2 L65.6 80.2 L31.6 78.6 L9.6 70.6 Z" />
+              <line class="boat-part-deck" x1="9.6" y1="57" x2="93.6" y2="55.5" />
+              <line class="boat-part-spine" x1="51.6" y1="57.4" x2="51.6" y2="76.4" transform="rotate(17 51.6 57.4)" />
+              <line class="boat-part-fold" x1="51.6" y1="57.8" x2="51.6" y2="76.5" transform="rotate(30 51.6 57.8)" />
+              <line class="boat-part-fold" x1="51.6" y1="57.8" x2="51.6" y2="76.5" transform="rotate(-28 51.6 57.8)" />
+            </svg>
             <div class="boat-flag"><span>{{ currentPageLabel }}</span></div>
-            <div class="boat-mast"></div>
-            <div class="boat-hull">
-              <span class="boat-fold boat-fold-left"></span>
-              <span class="boat-fold boat-fold-right"></span>
-            </div>
           </div>
         </button>
       </div>
@@ -677,7 +681,7 @@ onUnmounted(() => {
 .guide-card:hover .guide-icon img, .guide-card:focus-within .guide-icon img { transform: scale(1.045) rotate(-.35deg); filter: contrast(1.08); }
 .guide-copy { min-width: 0; display: grid; gap: .3rem; }
 .guide-heading { display: flex; align-items: baseline; gap: .52rem; min-width: 0; white-space: nowrap; }
-.guide-title { overflow: hidden; font-family: Georgia, 'Times New Roman', serif; font-size: clamp(1.05rem, 1.3vw, 1.24rem); font-weight: 500; line-height: 1.08; letter-spacing: .015em; text-overflow: ellipsis; white-space: nowrap; }
+.guide-title { overflow: hidden; font-family: var(--font-serif); font-size: clamp(1.05rem, 1.3vw, 1.24rem); font-weight: 500; line-height: 1.08; letter-spacing: .015em; text-overflow: ellipsis; white-space: nowrap; }
 .guide-subtitle { flex: 0 1 auto; overflow: hidden; color: var(--ink-soft); font-size: .66rem; line-height: 1.2; letter-spacing: .09em; text-overflow: ellipsis; white-space: nowrap; }
 .guide-description { overflow: hidden; color: var(--ink-soft); font-size: .67rem; line-height: 1.25; letter-spacing: .055em; text-overflow: ellipsis; white-space: nowrap; }
 .guide-arrow { color: var(--ink-soft); transition: color 260ms ease, transform 260ms ease; }
@@ -691,18 +695,19 @@ onUnmounted(() => {
 .boat.is-enter { transition: left 620ms cubic-bezier(.12,.72,.2,1); }
 .boat:disabled { cursor: default; }
 .boat:focus-visible { outline: 1px solid var(--aqua); outline-offset: .12rem; }
-.boat-drawing { position: absolute; bottom: 0; left: 50%; width: 5.2rem; height: 4.25rem; transform-origin: 50% 92%; animation: boat-rock 5.2s ease-in-out infinite; will-change: transform; }
-.boat-mast { position: absolute; left: 2.48rem; top: .04rem; width: 1px; height: 3.34rem; background: var(--ink); box-shadow: 1.5px 0 0 color-mix(in srgb, var(--ink) 34%, transparent); transform: rotate(-.65deg); transform-origin: bottom; }
-.boat-flag { position: absolute; top: .14rem; left: 2.5rem; display: grid; place-items: center; width: 2.18rem; height: 1.52rem; color: var(--ink); background: var(--ink); clip-path: polygon(0 0, 100% 27%, 0 100%); filter: drop-shadow(1px .5px 0 color-mix(in srgb, var(--ink) 38%, transparent)); font: 700 .72rem/1 ui-monospace, SFMono-Regular, Menlo, monospace; transform: rotate(.7deg); transform-origin: left center; transition: color 350ms ease, background 350ms ease, transform 320ms cubic-bezier(.19,1,.22,1); }
+.boat-drawing { position: absolute; bottom: 0; left: 50%; width: 6.25rem; height: 5.1rem; transform-origin: 50% 92%; animation: boat-rock 5.2s ease-in-out infinite; will-change: transform; }
+.boat-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.boat-svg line, .boat-svg path { transition: fill 350ms ease, stroke 350ms ease; }
+.boat-part-mast { stroke: var(--ink); stroke-width: 1.15; }
+.boat-part-mast-faint { opacity: .34; }
+.boat-part-hull { fill: var(--ink); stroke: var(--ink); stroke-width: 1.2; stroke-linejoin: round; }
+.boat-part-deck { stroke: var(--flag-ink); stroke-width: 1; opacity: .82; }
+.boat-part-spine { stroke: var(--flag-ink); stroke-width: 1; opacity: .7; }
+.boat-part-fold { stroke: var(--flag-ink); stroke-width: 1; opacity: .66; }
+.boat-flag { position: absolute; top: .17rem; left: 3rem; display: grid; place-items: center; width: 2.62rem; height: 1.83rem; color: var(--ink); background: var(--ink); clip-path: polygon(0 0, 100% 27%, 0 100%); filter: drop-shadow(1px .5px 0 color-mix(in srgb, var(--ink) 38%, transparent)); font: 700 .87rem/1 ui-monospace, SFMono-Regular, Menlo, monospace; transform: rotate(.7deg); transform-origin: left center; transition: color 350ms ease, background 350ms ease, transform 320ms cubic-bezier(.19,1,.22,1); }
 .boat-flag::before { content: ''; position: absolute; inset: 1.5px 2px 1.5px 1px; background: var(--flag-ink); clip-path: polygon(0 0, 100% 29%, 0 100%); transform: rotate(-.4deg); }
-.boat-flag span { position: absolute; z-index: 1; top: .27rem; left: .4rem; }
+.boat-flag span { position: absolute; z-index: 1; top: .33rem; left: .48rem; }
 .is-transitioning .boat-flag { animation: flag-dip 680ms cubic-bezier(.19,1,.22,1); }
-.boat-hull { position: absolute; bottom: .08rem; left: .08rem; width: 5rem; height: 1.48rem; border: 1.5px solid var(--ink); border-top-width: 1px; border-radius: 0 0 42% 36% / 0 0 78% 70%; background: var(--ink); clip-path: polygon(1% 6%, 99% 0, 82% 76%, 64% 100%, 30% 94%, 8% 64%); transform: rotate(-.55deg) perspective(3rem) rotateX(-9deg); overflow: hidden; }
-.boat-hull::before { content: ''; position: absolute; top: .14rem; right: 8%; left: 8%; height: 1px; background: var(--flag-ink); opacity: .82; transform: rotate(-1deg); }
-.boat-hull::after { content: ''; position: absolute; top: .18rem; left: 50%; width: 1px; height: 1.08rem; background: var(--flag-ink); opacity: .7; transform: rotate(17deg); transform-origin: top center; }
-.boat-fold { position: absolute; top: .2rem; width: 1px; height: 1.06rem; background: var(--flag-ink); opacity: .66; transform-origin: top center; }
-.boat-fold-left { left: 50%; transform: rotate(30deg); }
-.boat-fold-right { left: 50%; transform: rotate(-28deg); }
 
 .page-indicator { position: absolute; z-index: 4; left: 50%; bottom: 1.15rem; display: grid; justify-items: center; gap: .68rem; transform: translateX(-50%); }
 .page-direction { position: relative; display: grid; place-items: center; width: 3.3rem; height: 2.35rem; padding: 0; color: var(--ink); border: 0; background: transparent; cursor: pointer; transition: color 220ms ease, transform 220ms ease, opacity 220ms ease; }
@@ -728,7 +733,7 @@ onUnmounted(() => {
 .page-left-enter-from, .page-left-leave-to { opacity: 0; transform: translateX(-105%); }
 .page-right-enter-from, .page-right-leave-to { opacity: 0; transform: translateX(105%); }
 @keyframes boat-bob { 0%, 100% { transform: translateX(-50%) translateY(.06rem); } 48% { transform: translateX(-50%) translateY(-.48rem); } 76% { transform: translateX(-50%) translateY(-.12rem); } }
-@keyframes boat-rock { 0%, 100% { transform: translateX(calc(-50% - .12rem)) scale(1.2) rotate(-2deg) skewX(-.42deg); } 27% { transform: translateX(calc(-50% + .08rem)) scale(1.2) rotate(1.05deg) skewX(.25deg); } 58% { transform: translateX(calc(-50% + .14rem)) scale(1.2) rotate(2.3deg) skewX(.52deg); } 82% { transform: translateX(calc(-50% - .08rem)) scale(1.2) rotate(-1.15deg) skewX(-.28deg); } }
+@keyframes boat-rock { 0%, 100% { transform: translateX(calc(-50% - .12rem)) rotate(-2deg) skewX(-.42deg); } 27% { transform: translateX(calc(-50% + .08rem)) rotate(1.05deg) skewX(.25deg); } 58% { transform: translateX(calc(-50% + .14rem)) rotate(2.3deg) skewX(.52deg); } 82% { transform: translateX(calc(-50% - .08rem)) rotate(-1.15deg) skewX(-.28deg); } }
 @keyframes flag-dip { 0%, 100% { transform: translateY(0) rotate(.7deg); } 42% { transform: translateY(.55rem) rotate(-.8deg); } }
 @keyframes page-arrow-drift { 0%, 100% { transform: translateY(-.18rem); } 50% { transform: translateY(.28rem); } }
 

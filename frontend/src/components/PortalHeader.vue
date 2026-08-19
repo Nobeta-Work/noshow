@@ -168,7 +168,7 @@ onUnmounted(() => window.clearTimeout(copyResetTimer))
 }
 
 .brand-name {
-  font-family: 'Segoe Print', 'Bradley Hand', 'STKaiti', cursive;
+  font-family: var(--font-sans);
   font-size: clamp(1.1rem, 1.6vw, 1.48rem);
   letter-spacing: 0.07em;
 }
@@ -190,6 +190,7 @@ onUnmounted(() => window.clearTimeout(copyResetTimer))
   align-items: stretch;
   align-self: stretch;
   gap: clamp(1.5rem, 3vw, 3.1rem);
+  font-family: var(--font-sans);
 }
 
 .nav-link {
@@ -197,7 +198,7 @@ onUnmounted(() => window.clearTimeout(copyResetTimer))
   align-items: center;
   position: relative;
   color: var(--header-muted);
-  font-size: 0.86rem;
+  font-size: 1.1rem;
   letter-spacing: 0.16em;
   text-decoration: none;
   transition: color 220ms ease;

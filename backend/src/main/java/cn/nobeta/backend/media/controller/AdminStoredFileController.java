@@ -23,7 +23,6 @@ import org.springframework.web.multipart.MultipartFile;
 public class AdminStoredFileController {
 
     private static final Logger log = LoggerFactory.getLogger(AdminStoredFileController.class);
-    private static final Logger log = LoggerFactory.getLogger(AdminStoredFileController.class);
     private final StoredFileService storedFileService;
 
     public AdminStoredFileController(StoredFileService storedFileService) {
@@ -44,7 +43,6 @@ public class AdminStoredFileController {
         @RequestParam("file") MultipartFile file,
         @AuthenticationPrincipal AdminUserPrincipal principal
     ) {
-        log.info("POST /api/admin/files: filename={}, size={}", file.getOriginalFilename(), file.getSize());
         log.info("POST /api/admin/files: filename={}, size={}", file.getOriginalFilename(), file.getSize());
         return ApiResponse.success("文件上传成功", storedFileService.upload(file, principal));
     }

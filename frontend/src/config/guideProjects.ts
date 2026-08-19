@@ -31,7 +31,6 @@ export const GUIDE_PROJECT_CONFIG = [
     title: 'Guide',
     subtitle: '设计系统',
     description: '界面规范与组件参考',
-    mainUrl: '/',
     mainLabel: '返回首页',
     subUrl: '/gallery',
     subLabel: '查看画廊',
