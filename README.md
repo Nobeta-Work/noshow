@@ -64,4 +64,4 @@ Guide 配置支持与管理端一致的公开属性：
 
 *前端主页效果如下*
 
-![主页](https://nobeta.cn/i/2026/08/03/2236d4.webp)
+![主页](https://nobeta.cn/i/2026/08/20/ffd935.webp)
