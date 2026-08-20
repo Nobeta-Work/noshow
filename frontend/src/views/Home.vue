@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { ArrowDown, ArrowUpRight, Compass } from 'lucide-vue-next'
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, Compass } from 'lucide-vue-next'
 import { RouterLink } from 'vue-router'
 import { getPublicGuides } from '@/api/guides'
 import { useTheme } from '@/composables/useTheme'
@@ -73,7 +73,7 @@ function goToPage(nextPage: number) {
   activePage.value = target
   if (flagTimer) window.clearTimeout(flagTimer)
   if (transitionTimer) window.clearTimeout(transitionTimer)
-  flagTimer = window.setTimeout(() => { flagPage.value = target + 1 }, 340)
+  flagTimer = window.setTimeout(() => { flagPage.value = target + 1 }, 390)
   transitionTimer = window.setTimeout(() => { isTransitioning.value = false }, 900)
 }
 
@@ -391,6 +391,147 @@ function drawOcean(
   }
 }
 
+function drawFourPointStar(
+  context: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  outerRadius: number,
+  innerRadius: number,
+  rotation: number,
+  alpha: number,
+  twinkle: number,
+) {
+  const gold = '235, 190, 76'
+  context.save()
+  context.translate(x, y)
+  context.rotate(rotation)
+  context.beginPath()
+  for (let point = 0; point < 8; point += 1) {
+    const angle = -Math.PI * 0.5 + (point * Math.PI) / 4
+    const radius = point % 2 === 0 ? outerRadius : innerRadius
+    const pointX = Math.cos(angle) * radius
+    const pointY = Math.sin(angle) * radius
+    if (point === 0) context.moveTo(pointX, pointY)
+    else context.lineTo(pointX, pointY)
+  }
+  context.closePath()
+  context.fillStyle = `rgba(${gold}, ${Math.min(1, alpha * twinkle)})`
+  context.shadowColor = `rgba(${gold}, ${Math.min(0.9, alpha * 0.72 * twinkle)})`
+  context.shadowBlur = 2.5 + outerRadius * (twinkle - 0.45)
+  context.fill()
+  context.restore()
+}
+
+function drawStarTrailArc(
+  context: CanvasRenderingContext2D,
+  centerX: number,
+  centerY: number,
+  radiusX: number,
+  radiusY: number,
+  startAngle: number,
+  endAngle: number,
+  motion: number,
+  phase: number,
+  speed: number,
+  opacity: number,
+  compact: boolean,
+  seed: number,
+  isReflection = false,
+) {
+  const pointAt = (progress: number): IllustrationPoint => {
+    const angle = startAngle + (endAngle - startAngle) * progress
+    const edgeWeight = Math.sin(Math.PI * progress)
+    const wobble = Math.sin(angle * 3.2 + phase) * (compact ? 0.8 : 1.6) * edgeWeight
+    return {
+      x: centerX + Math.cos(angle) * (radiusX + wobble),
+      y: centerY + Math.sin(angle) * (radiusY + wobble * 0.55),
+    }
+  }
+
+  const starProgress = ((motion * speed + seededUnit(seed) * 1.7) % 1 + 1) % 1
+  const twinkle = isReflection
+    ? 0.62 + (0.38 * (0.5 + 0.5 * Math.sin(motion * (7.5 + speed * 2.4) + phase + seed)))
+    : 0.9 + (0.1 * Math.sin(motion * 1.4 + phase))
+  for (let tail = 4; tail >= 1; tail -= 1) {
+    const tailProgress = Math.max(0, starProgress - tail * 0.028)
+    const tailPoint = pointAt(tailProgress)
+    drawFourPointStar(
+      context,
+      tailPoint.x,
+      tailPoint.y,
+      compact ? 0.62 : 0.82,
+      compact ? 0.11 : 0.15,
+      phase + tail * 0.4,
+      opacity * (0.5 - tail / 14),
+      isReflection ? twinkle * (0.72 + tail / 18) : 0.74,
+    )
+  }
+
+  const star = pointAt(starProgress)
+  const sparkleSize = compact ? 2.7 : 3.8
+  drawFourPointStar(
+    context,
+    star.x,
+    star.y,
+    sparkleSize * (isReflection ? 1.08 : 1),
+    sparkleSize * 0.22,
+    phase + motion * speed * 0.4,
+    Math.min(0.98, opacity * (isReflection ? 4.2 : 3.4)),
+    twinkle,
+  )
+}
+
+function drawStarTrails(
+  context: CanvasRenderingContext2D,
+  width: number,
+  mountainWidth: number,
+  mountainTop: number,
+  seaY: number,
+  reflectionApex: number,
+  motion: number,
+  compact: boolean,
+) {
+  const mountainHeight = Math.max(1, seaY - mountainTop)
+  const reflectionHeight = Math.max(1, reflectionApex - seaY)
+  const laneCount = compact ? 2 : 3
+
+  for (let lane = 0; lane < laneCount; lane += 1) {
+    const laneRatio = lane / Math.max(1, laneCount - 1)
+    drawStarTrailArc(
+      context,
+      width * 0.5,
+      seaY,
+      Math.min(width * 0.46, mountainWidth * (0.64 + laneRatio * 0.12)),
+      mountainHeight * (0.78 + laneRatio * 0.05),
+      Math.PI,
+      Math.PI * 2,
+      motion,
+      1.3 + lane * 2.7,
+      0.26 + lane * 0.08,
+      0.22 - lane * 0.025,
+      compact,
+      901 + lane,
+    )
+
+    drawStarTrailArc(
+      context,
+      width * 0.5,
+      seaY,
+      Math.min(width * 0.46, mountainWidth * (0.66 + laneRatio * 0.1)),
+      reflectionHeight * (0.74 + laneRatio * 0.05),
+      0,
+      Math.PI,
+      motion * 0.82 + 1.7,
+      7.1 + lane * 3.1,
+      0.2 + lane * 0.07,
+      0.16 - lane * 0.018,
+      compact,
+      931 + lane,
+      true,
+    )
+  }
+}
+
 function resizeCanvas() {
   const root = pageRoot.value
   const canvas = canvasRef.value
@@ -440,6 +581,16 @@ function drawIllustration(time: number) {
 
   drawTriangleFlow(context, mountainNodes, motion, 1, 11, lineColor, true)
   drawTriangleFlow(context, reflectionNodes, motion * 0.82 + 1.7, 0.48, 73, lineColor)
+  drawStarTrails(
+    context,
+    canvasWidth,
+    mountainWidth,
+    mountainTop,
+    seaY,
+    reflectionApex,
+    motion,
+    canvasWidth < 680,
+  )
 
   for (let particle = 0; particle < 36; particle += 1) {
     const x = (particle * 113 + Math.sin(motion * 0.6 + particle) * 18) % canvasWidth
@@ -507,7 +658,6 @@ onUnmounted(() => {
     @keydown="handleKeydown"
     @touchstart.passive="handleTouchStart"
     @touchend.passive="handleTouchEnd"
-    @contextmenu.prevent="goNext"
   >
     <canvas ref="canvasRef" class="map-illustration" aria-hidden="true"></canvas>
     <div class="paper-noise" aria-hidden="true"></div>
@@ -596,23 +746,38 @@ onUnmounted(() => {
       <div class="boat-track">
         <button type="button" class="boat" :class="`is-${boatWrapPhase}`" :style="boatStyle" :disabled="isTransitioning" aria-label="下一页" @click="goNext">
           <div class="boat-drawing">
-            <svg class="boat-svg" viewBox="0 0 104 85" fill="none" aria-hidden="true">
-              <line class="boat-part-mast" x1="49.6" y1="1" x2="49.6" y2="58" />
-              <line class="boat-part-mast boat-part-mast-faint" x1="51.1" y1="1.5" x2="51.1" y2="58" />
-              <path class="boat-part-hull" d="M2.6 55.6 L100.6 53.8 L84.5 74.2 L65.6 80.2 L31.6 78.6 L9.6 70.6 Z" />
-              <line class="boat-part-deck" x1="9.6" y1="57" x2="93.6" y2="55.5" />
-              <line class="boat-part-spine" x1="51.6" y1="57.4" x2="51.6" y2="76.4" transform="rotate(17 51.6 57.4)" />
-              <line class="boat-part-fold" x1="51.6" y1="57.8" x2="51.6" y2="76.5" transform="rotate(30 51.6 57.8)" />
-              <line class="boat-part-fold" x1="51.6" y1="57.8" x2="51.6" y2="76.5" transform="rotate(-28 51.6 57.8)" />
+            <svg class="boat-svg" viewBox="0 0 240 126" fill="none" aria-hidden="true">
+              <g class="boat-hull">
+                <path class="boat-line boat-line-strong" d="M12 69 L120 78 L228 69 L195 112 Q120 116 45 112 Z" />
+                <path class="boat-line" d="M12 69 L45 112 L120 78 L195 112 L228 69" />
+                <path class="boat-line-soft" d="M45 112 Q120 93 195 112" />
+              </g>
+              <g class="boat-upper-layer">
+                <path class="boat-line boat-line-strong" d="M12 69 L96 65 M144 65 L228 69" />
+                <path class="boat-line" d="M12 69 L120 78 L228 69" />
+                <path class="boat-line-soft" d="M28 68 L86 68 M154 68 L212 68" />
+              </g>
+              <g class="boat-fold">
+                <path class="boat-line boat-line-strong" d="M120 40 L96 76" />
+                <path class="boat-line boat-line-strong" d="M120 40 L120 78" />
+                <path class="boat-line boat-line-strong" d="M120 40 L144 76" />
+              </g>
+              <g class="boat-flag" aria-hidden="true">
+                <path class="boat-flag-line boat-flag-mast" d="M84 69 L90 -41" />
+                <g class="boat-flag-face">
+                  <path class="boat-flag-line" d="M91 -60 Q126 -49 156 -26 L90 -5 Z" />
+                  <path class="boat-flag-line-soft" d="M95 -54 Q126 -43 153 -26" />
+                  <text class="boat-flag-label" x="108" y="-22" text-anchor="middle">{{ currentPageLabel }}</text>
+                </g>
+              </g>
             </svg>
-            <div class="boat-flag"><span>{{ currentPageLabel }}</span></div>
           </div>
         </button>
       </div>
 
       <nav class="page-indicator" aria-label="分页导航">
-        <button type="button" class="page-direction" :disabled="isTransitioning" aria-label="下一页" @click="goNext">
-          <ArrowDown class="page-direction-arrow" :size="23" :stroke-width="1.4" />
+        <button type="button" class="page-direction page-direction-next" :disabled="isTransitioning" aria-label="下一页" @click="goNext">
+          <ArrowRight class="page-direction-arrow" :size="23" :stroke-width="1.4" />
         </button>
         <div class="page-dots">
           <button
@@ -627,6 +792,9 @@ onUnmounted(() => {
             @click="goToPage(page - 1)"
           ></button>
         </div>
+        <button type="button" class="page-direction page-direction-previous" :disabled="isTransitioning" aria-label="上一页" @click="goPrevious">
+          <ArrowLeft class="page-direction-arrow" :size="23" :stroke-width="1.4" />
+        </button>
       </nav>
     </div>
   </section>
@@ -689,35 +857,31 @@ onUnmounted(() => {
 .guide-mobile-trigger { display: none; }
 
 .boat-track { position: absolute; z-index: 3; top: 64%; left: 0; width: 100%; height: 0; pointer-events: none; }
-.boat { position: absolute; bottom: -.12rem; width: 6.35rem; height: 5.05rem; padding: 0; color: inherit; border: 0; background: transparent; cursor: pointer; pointer-events: auto; transform: translateX(-50%); transition: left 920ms cubic-bezier(.19,1,.22,1); animation: boat-bob 3.8s ease-in-out infinite; }
+.boat { position: absolute; bottom: -.12rem; width: 9.8rem; height: 5.12rem; padding: 0; color: inherit; border: 0; background: transparent; cursor: pointer; pointer-events: auto; transform: translateX(-50%); transition: left 900ms cubic-bezier(.19,1,.22,1); animation: boat-bob 3.8s ease-in-out infinite; }
 .boat.is-exit { transition: left 390ms cubic-bezier(.58,.04,.92,.45); }
 .boat.is-reset { transition: none; }
 .boat.is-enter { transition: left 620ms cubic-bezier(.12,.72,.2,1); }
 .boat:disabled { cursor: default; }
 .boat:focus-visible { outline: 1px solid var(--aqua); outline-offset: .12rem; }
-.boat-drawing { position: absolute; bottom: 0; left: 50%; width: 6.25rem; height: 5.1rem; transform-origin: 50% 92%; animation: boat-rock 5.2s ease-in-out infinite; will-change: transform; }
+.boat-drawing { position: absolute; bottom: 0; left: 50%; width: 9.6rem; height: 5.04rem; overflow: visible; transform-origin: 50% 92%; animation: boat-rock 5.2s ease-in-out infinite; will-change: transform; }
 .boat-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.boat-svg line, .boat-svg path { transition: fill 350ms ease, stroke 350ms ease; }
-.boat-part-mast { stroke: var(--ink); stroke-width: 1.15; }
-.boat-part-mast-faint { opacity: .34; }
-.boat-part-hull { fill: var(--ink); stroke: var(--ink); stroke-width: 1.2; stroke-linejoin: round; }
-.boat-part-deck { stroke: var(--flag-ink); stroke-width: 1; opacity: .82; }
-.boat-part-spine { stroke: var(--flag-ink); stroke-width: 1; opacity: .7; }
-.boat-part-fold { stroke: var(--flag-ink); stroke-width: 1; opacity: .66; }
-.boat-flag { position: absolute; top: .17rem; left: 3rem; display: grid; place-items: center; width: 2.62rem; height: 1.83rem; color: var(--ink); background: var(--ink); clip-path: polygon(0 0, 100% 27%, 0 100%); filter: drop-shadow(1px .5px 0 color-mix(in srgb, var(--ink) 38%, transparent)); font: 700 .87rem/1 ui-monospace, SFMono-Regular, Menlo, monospace; transform: rotate(.7deg); transform-origin: left center; transition: color 350ms ease, background 350ms ease, transform 320ms cubic-bezier(.19,1,.22,1); }
-.boat-flag::before { content: ''; position: absolute; inset: 1.5px 2px 1.5px 1px; background: var(--flag-ink); clip-path: polygon(0 0, 100% 29%, 0 100%); transform: rotate(-.4deg); }
-.boat-flag span { position: absolute; z-index: 1; top: .33rem; left: .48rem; }
-.is-transitioning .boat-flag { animation: flag-dip 680ms cubic-bezier(.19,1,.22,1); }
+.boat-line, .boat-line-soft, .boat-flag-line, .boat-flag-line-soft { fill: none; stroke: var(--ink); stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.boat-line { stroke-width: 1.7; }
+.boat-line-strong { stroke-width: 2.2; }
+.boat-line-soft { stroke-width: 1.2; opacity: .58; }
+.boat-flag { color: var(--ink); transform-box: fill-box; transform-origin: 50% 50%; transition: color 350ms ease, transform 320ms cubic-bezier(.19,1,.22,1); }
+.boat-flag-face { transform-box: fill-box; transform-origin: 50% 50%; }
+.boat-flag-line { stroke-width: 1.3; }
+.boat-flag-line-soft { stroke-width: .88; opacity: .58; }
+.boat-flag-label { fill: currentColor; font: 700 30px/1 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.is-transitioning .boat-flag-face { animation: flag-dip 900ms cubic-bezier(.19,1,.22,1); }
 
-.page-indicator { position: absolute; z-index: 4; left: 50%; bottom: 1.15rem; display: grid; justify-items: center; gap: .68rem; transform: translateX(-50%); }
-.page-direction { position: relative; display: grid; place-items: center; width: 3.3rem; height: 2.35rem; padding: 0; color: var(--ink); border: 0; background: transparent; cursor: pointer; transition: color 220ms ease, transform 220ms ease, opacity 220ms ease; }
-.page-direction:not(:disabled) .page-direction-arrow { animation: page-arrow-drift 1.65s cubic-bezier(.45,.05,.55,.95) infinite; will-change: transform; }
-.page-direction::before, .page-direction::after { content: ''; position: absolute; top: 50%; width: .3rem; height: .3rem; background: var(--ink-faint); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); transform: translateY(-50%); transition: background 220ms ease, transform 260ms cubic-bezier(.19,1,.22,1); }
-.page-direction::before { left: .28rem; }
-.page-direction::after { right: .28rem; }
-.page-direction:hover:not(:disabled), .page-direction:focus-visible { color: var(--aqua); transform: translateY(.14rem); outline: none; }
-.page-direction:hover:not(:disabled)::before, .page-direction:focus-visible::before { background: var(--aqua); transform: translate(-.12rem, -50%) scale(1.08); }
-.page-direction:hover:not(:disabled)::after, .page-direction:focus-visible::after { background: var(--aqua); transform: translate(.12rem, -50%) scale(1.08); }
+.page-indicator { position: absolute; z-index: 4; left: 50%; bottom: 1.15rem; display: flex; align-items: center; gap: .68rem; transform: translateX(-50%); }
+.page-direction { position: relative; display: grid; place-items: center; width: 2.35rem; height: 1.8rem; padding: 0; color: var(--ink); border: 0; background: transparent; cursor: pointer; transition: color 220ms ease, transform 220ms ease, opacity 220ms ease; }
+.page-direction:not(:disabled) .page-direction-arrow { will-change: transform; }
+.page-direction-next:not(:disabled) .page-direction-arrow { animation: page-arrow-next 1.65s cubic-bezier(.45,.05,.55,.95) infinite; }
+.page-direction-previous:not(:disabled) .page-direction-arrow { animation: page-arrow-previous 1.65s cubic-bezier(.45,.05,.55,.95) infinite; }
+.page-direction:hover:not(:disabled), .page-direction:focus-visible { color: var(--aqua); transform: scale(1.12); outline: none; }
 .page-direction:focus-visible { outline: 1px solid var(--aqua); outline-offset: .12rem; }
 .page-direction:disabled { opacity: .3; cursor: default; }
 .page-dots { display: flex; align-items: center; gap: .72rem; min-height: 1rem; }
@@ -734,8 +898,9 @@ onUnmounted(() => {
 .page-right-enter-from, .page-right-leave-to { opacity: 0; transform: translateX(105%); }
 @keyframes boat-bob { 0%, 100% { transform: translateX(-50%) translateY(.06rem); } 48% { transform: translateX(-50%) translateY(-.48rem); } 76% { transform: translateX(-50%) translateY(-.12rem); } }
 @keyframes boat-rock { 0%, 100% { transform: translateX(calc(-50% - .12rem)) rotate(-2deg) skewX(-.42deg); } 27% { transform: translateX(calc(-50% + .08rem)) rotate(1.05deg) skewX(.25deg); } 58% { transform: translateX(calc(-50% + .14rem)) rotate(2.3deg) skewX(.52deg); } 82% { transform: translateX(calc(-50% - .08rem)) rotate(-1.15deg) skewX(-.28deg); } }
-@keyframes flag-dip { 0%, 100% { transform: translateY(0) rotate(.7deg); } 42% { transform: translateY(.55rem) rotate(-.8deg); } }
-@keyframes page-arrow-drift { 0%, 100% { transform: translateY(-.18rem); } 50% { transform: translateY(.28rem); } }
+@keyframes flag-dip { 0%, 26% { transform: translateY(0); } 38%, 48% { transform: translateY(25px); } 76%, 100% { transform: translateY(0); } }
+@keyframes page-arrow-next { 0%, 100% { transform: translateX(-.14rem); } 50% { transform: translateX(.22rem); } }
+@keyframes page-arrow-previous { 0%, 100% { transform: translateX(.14rem); } 50% { transform: translateX(-.22rem); } }
 
 @media (max-width: 680px) {
   .portal-stage { padding: 4.35rem 0 1rem; }
@@ -766,6 +931,6 @@ onUnmounted(() => {
   .page-indicator { bottom: .95rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .guide-card, .boat, .boat-drawing, .boat-flag, .page-direction, .page-direction-arrow, .page-dot, .page-left-enter-active, .page-left-leave-active, .page-right-enter-active, .page-right-leave-active { animation: none; transition: none; }
+  .guide-card, .boat, .boat-drawing, .boat-flag, .boat-flag-face, .page-direction, .page-direction-arrow, .page-dot, .page-left-enter-active, .page-left-leave-active, .page-right-enter-active, .page-right-leave-active { animation: none; transition: none; }
 }
 </style>
