@@ -3,7 +3,7 @@
 <p align="center">
     <a href="https://nobeta.cn"><img src="https://nobeta.cn/i/2026/08/01/8e7e87.webp" width="30%"/></a>
     <br>
-    <a href="https://nobeta.cn">Noshow</a> | <a href="https://nobeta.cn"><em>v0.5.0</em></a>
+    <a href="https://nobeta.cn">Noshow</a> | <a href="https://nobeta.cn"><em>v0.5.1</em></a>
 </p>
 
 Noshow 是一个极简个人门户网站，支持 **前端静态** / **前后端分离部署**，采用 Vue3 + SpringBoot 技术栈。
