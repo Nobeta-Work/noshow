@@ -3,7 +3,7 @@
 <p align="center">
     <a href="https://nobeta.cn"><img src="https://nobeta.cn/i/2026/08/01/8e7e87.webp" width="30%"/></a>
     <br>
-    <a href="https://nobeta.cn">Noshow</a> | <a href="https://nobeta.cn"><em>v0.5.1</em></a>
+    <a href="https://nobeta.cn">Noshow</a> | <a href="https://nobeta.cn"><em>v0.6.0</em></a>
 </p>
 
 Noshow 是一个极简个人门户网站，支持 **前端静态** / **前后端分离部署**，采用 Vue3 + SpringBoot 技术栈。
@@ -55,6 +55,8 @@ Guide 配置支持与管理端一致的公开属性：
 保留 `AUTO` 模式时，前端会优先请求后端 Guide 接口；连接失败后自动降级到本地配置。
 
 ## 全栈部署
+
+*v0.6.0* 引入 SSO(RP) 支持，可以参阅 [SSO 说明](./docs/SSO.md) 查看开关 SSO 支持的详情。
 
 全栈部署除了前端外，需求后端 `SpringBoot + MySQL` 提供服务。*当然，通过接口解耦，你可以自己自定义/改进后端*。
 

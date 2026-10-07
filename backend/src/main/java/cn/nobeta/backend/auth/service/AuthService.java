@@ -16,19 +16,23 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.stereotype.Service;
+import cn.nobeta.backend.config.SsoProperties;
 
 @Service
 public class AuthService {
 
     private final AuthenticationManager authenticationManager;
     private final SecurityContextRepository securityContextRepository;
+    private final SsoProperties sso;
 
     public AuthService(
         AuthenticationManager authenticationManager,
-        SecurityContextRepository securityContextRepository
+        SecurityContextRepository securityContextRepository,
+        SsoProperties sso
     ) {
         this.authenticationManager = authenticationManager;
         this.securityContextRepository = securityContextRepository;
+        this.sso = sso;
     }
 
     public CurrentAdminResponse login(
@@ -36,6 +40,9 @@ public class AuthService {
         HttpServletRequest httpServletRequest,
         HttpServletResponse httpServletResponse
     ) {
+        if (sso.enabled()) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, "SSO_REQUIRED", "请使用 Para Auth 登录");
+        }
         Authentication authentication;
         try {
             authentication = authenticationManager.authenticate(
@@ -45,6 +52,7 @@ public class AuthService {
             throw new BusinessException(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS", "账号或密码错误");
         }
 
+        if (httpServletRequest.getSession(false) != null) httpServletRequest.changeSessionId();
         SecurityContext context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(authentication);
         SecurityContextHolder.setContext(context);

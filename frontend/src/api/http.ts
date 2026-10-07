@@ -3,13 +3,18 @@ import { ApiError } from '@/types/api'
 
 const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
 
-function buildUrl(path: string) {
+export function buildUrl(path: string) {
   return `${apiBaseUrl}${path}`
 }
 
 export async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers)
   const body = init.body
+
+  if (!['GET', 'HEAD', 'OPTIONS'].includes((init.method ?? 'GET').toUpperCase())) {
+    const csrf = await request<{ headerName: string; token: string }>('/api/admin/auth/csrf')
+    headers.set(csrf.headerName, csrf.token)
+  }
 
   if (!headers.has('Content-Type') && body && !(body instanceof FormData) && !(body instanceof Blob) && !(body instanceof URLSearchParams)) {
     headers.set('Content-Type', 'application/json')

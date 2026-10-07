@@ -79,3 +79,12 @@ CREATE TABLE guide_project (
     CONSTRAINT fk_guide_project_updated_by
         FOREIGN KEY (updated_by) REFERENCES admin_user (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Bind a verified Para Auth (issuer, sub) to an existing local administrator.
+CREATE TABLE IF NOT EXISTS admin_sso_identity (
+    issuer VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    subject VARCHAR(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    admin_id BIGINT NOT NULL,
+    PRIMARY KEY (issuer, subject),
+    CONSTRAINT fk_admin_sso_identity_admin FOREIGN KEY (admin_id) REFERENCES admin_user (id)
+);

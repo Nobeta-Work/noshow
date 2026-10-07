@@ -7,3 +7,5 @@ services:
       - "8080:8080"
     volumes:
       - ./noshow.jar:/app/noshow.jar:ro
+    env_file:
+      - .env

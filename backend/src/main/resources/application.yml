@@ -32,6 +32,13 @@ mybatis:
     map-underscore-to-camel-case: true
 
 app:
+  sso:
+    enabled: ${NOSHOW_SSO_ENABLED:false}
+    issuer: ${PARA_AUTH_ISSUER:https://nobeta.cn/auth}
+    client-id: ${PARA_AUTH_CLIENT_ID:}
+    client-secret: ${PARA_AUTH_CLIENT_SECRET:}
+    redirect-uri: ${PARA_AUTH_REDIRECT_URI:http://localhost:5173/login/oauth2/code/para}
+    frontend-url: ${NOSHOW_FRONTEND_URL:http://localhost:5173}
   cors:
     allowed-origins: ${noshow.cors.allowed-origins}
   storage:
@@ -49,4 +56,4 @@ app:
 
 logging:
   level:
-    cn.nobeta.backend: ${noshow.logging.level}
+    cn.nobeta.backend: ${noshow.logging.level:info}

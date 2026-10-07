@@ -54,6 +54,13 @@ Admin initialization:
 
 ## Main endpoints
 
+v0.6.0 Para Auth 登录、管理员身份绑定和环境变量配置见 [SSO 说明](../docs/SSO.md)。开启 SSO 后，本地密码登录关闭；写操作必须携带 `/api/admin/auth/csrf` 返回的令牌。
+
+- `GET /api/admin/auth/config`
+- `GET /api/admin/auth/csrf`
+- `GET /oauth2/authorization/para`
+- `GET /login/oauth2/code/para`
+
 - `POST /api/admin/auth/login`
 - `GET /api/admin/auth/me`
 - `POST /api/admin/auth/logout`

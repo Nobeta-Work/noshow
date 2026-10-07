@@ -14,15 +14,30 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import cn.nobeta.backend.config.SsoProperties;
+import org.springframework.security.web.csrf.CsrfToken;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/admin/auth")
 public class AuthController {
 
     private final AuthService authService;
+    private final SsoProperties sso;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, SsoProperties sso) {
         this.authService = authService;
+        this.sso = sso;
+    }
+
+    @GetMapping("/config")
+    public ApiResponse<Map<String, Object>> config() {
+        return ApiResponse.success(Map.of("ssoEnabled", sso.enabled(), "loginUrl", "/oauth2/authorization/para"));
+    }
+
+    @GetMapping("/csrf")
+    public ApiResponse<Map<String, String>> csrf(CsrfToken token) {
+        return ApiResponse.success(Map.of("headerName", token.getHeaderName(), "token", token.getToken()));
     }
 
     @PostMapping("/login")

@@ -4,7 +4,7 @@
       href="https://github.com/Nobeta-Work/noshow"
       class="filing-link"
     >
-      Version: 0.5.1
+      Version: 0.6.0
     </a></p>
     <p><a
       href="https://beian.miit.gov.cn/"

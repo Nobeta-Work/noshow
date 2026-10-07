@@ -1,6 +1,10 @@
 import { request } from '@/api/http'
 import type { CurrentAdmin, LoginPayload } from '@/types/auth'
 
+export function getAuthConfig() {
+  return request<{ ssoEnabled: boolean; loginUrl: string }>('/api/admin/auth/config')
+}
+
 export function login(payload: LoginPayload) {
   return request<CurrentAdmin>('/api/admin/auth/login', {
     method: 'POST',

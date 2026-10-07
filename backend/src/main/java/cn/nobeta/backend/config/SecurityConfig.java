@@ -26,10 +26,20 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
+import cn.nobeta.backend.auth.mapper.AdminUserMapper;
+import cn.nobeta.backend.auth.security.AdminSessionFilter;
+import cn.nobeta.backend.auth.service.ParaOidcUserService;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizationRequestResolver;
+import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestCustomizers;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
+import org.springframework.security.web.savedrequest.NullRequestCache;
+import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 
 @Configuration
 @EnableMethodSecurity
-@EnableConfigurationProperties(AdminInitProperties.class)
+@EnableConfigurationProperties({AdminInitProperties.class, SsoProperties.class})
 public class SecurityConfig {
 
     @org.springframework.beans.factory.annotation.Value("${app.cors.allowed-origins}")
@@ -54,20 +64,26 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(
         HttpSecurity http,
         ObjectMapper objectMapper,
-        SecurityContextRepository securityContextRepository
+        SecurityContextRepository securityContextRepository,
+        SsoProperties sso,
+        ObjectProvider<ClientRegistrationRepository> clients,
+        ParaOidcUserService oidcUsers,
+        AdminUserMapper admins
     ) throws Exception {
         http
-            .csrf(AbstractHttpConfigurer::disable)
+            .csrf(csrf -> csrf.csrfTokenRepository(new HttpSessionCsrfTokenRepository()))
             .cors(Customizer.withDefaults())
             .formLogin(AbstractHttpConfigurer::disable)
             .httpBasic(AbstractHttpConfigurer::disable)
             .securityContext(security -> security.securityContextRepository(securityContextRepository))
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
+            .requestCache(cache -> cache.requestCache(new NullRequestCache()))
+            .addFilterAfter(new AdminSessionFilter(admins, sso), SecurityContextHolderFilter.class)
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 .requestMatchers("/api/public/**").permitAll()
-                .requestMatchers("/api/admin/auth/login").permitAll()
-                .requestMatchers("/api/admin/**").authenticated()
+                .requestMatchers("/api/admin/auth/login", "/api/admin/auth/config", "/api/admin/auth/csrf").permitAll()
+                .requestMatchers("/api/admin/**").hasRole("ADMIN")
                 .anyRequest().permitAll()
             )
             .exceptionHandling(exceptions -> exceptions
@@ -89,6 +105,20 @@ public class SecurityConfig {
                 })
             );
 
+        if (sso.enabled()) {
+            var resolver = new DefaultOAuth2AuthorizationRequestResolver(clients.getObject(), "/oauth2/authorization");
+            resolver.setAuthorizationRequestCustomizer(OAuth2AuthorizationRequestCustomizers.withPkce());
+            http.oauth2Login(oauth -> oauth
+                .authorizationEndpoint(endpoint -> endpoint.authorizationRequestResolver(resolver))
+                .userInfoEndpoint(info -> info.oidcUserService(oidcUsers))
+                .successHandler((request, response, authentication) ->
+                    response.sendRedirect(sso.frontendUrl() + "/admin/guides"))
+                .failureHandler((request, response, exception) -> {
+                    String error = exception instanceof org.springframework.security.oauth2.core.OAuth2AuthenticationException ex
+                        && "access_denied".equals(ex.getError().getErrorCode()) ? "access_denied" : "sso_failed";
+                    response.sendRedirect(sso.frontendUrl() + "/admin/login?error=" + error);
+                }));
+        }
         return http.build();
     }
 

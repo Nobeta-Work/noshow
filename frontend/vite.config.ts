@@ -13,6 +13,8 @@ export default defineConfig({
   },
   server: {
     proxy: {
+      '/oauth2': { target: 'http://localhost:8081', changeOrigin: true },
+      '/login/oauth2': { target: 'http://localhost:8081', changeOrigin: true },
       '/api': {
         target: 'http://localhost:8081',
         changeOrigin: true,

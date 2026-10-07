@@ -1,5 +1,6 @@
 # Documentation
-/docs/
+/docs/*
+!/docs/SSO.md
 
 # Local artifacts and caches
 /.artifacts/
@@ -47,6 +48,9 @@ lerna-debug.log*
 /backend/app.out.log
 /backend/app.err.log
 /backend/cp.txt
+
+# Env & Seceret
+.env
 
 # Generic dependency folders
 node_modules/

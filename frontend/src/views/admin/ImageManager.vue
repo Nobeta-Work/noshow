@@ -203,18 +203,24 @@ onMounted(() => loadImages(true))
         v-for="(image, index) in images"
         :key="image.id"
         class="group relative break-inside-avoid overflow-hidden rounded-2xl"
+        @dblclick="openLightbox(index)"
       >
         <img
           :src="image.downloadUrl"
           :alt="image.displayName"
           class="w-full block rounded-2xl cursor-pointer"
           loading="lazy"
-          @click="openLightbox(index)"
+          role="button"
+          tabindex="0"
+          :aria-label="`预览 ${image.displayName}`"
+          @pointerup="($event.pointerType === 'touch' || $event.pointerType === 'pen') && openLightbox(index)"
+          @keydown.enter="openLightbox(index)"
+          @keydown.space.prevent="openLightbox(index)"
         />
 
         <!-- Hover overlay -->
-        <div class="absolute inset-0 flex flex-col justify-end rounded-2xl bg-gradient-to-t from-black/70 via-black/10 to-transparent p-4 opacity-100 transition-opacity duration-300 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
-          <div v-if="editingId === image.id" class="mb-1 grid min-w-0 gap-2">
+        <div class="pointer-events-none absolute inset-0 flex flex-col justify-end rounded-2xl bg-gradient-to-t from-black/70 via-black/10 to-transparent p-4 opacity-100 transition-opacity duration-300 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
+          <div v-if="editingId === image.id" class="pointer-events-auto mb-1 grid min-w-0 gap-2" @dblclick.stop>
             <input
               ref="editInput"
               v-model="editingName"
@@ -230,7 +236,7 @@ onMounted(() => loadImages(true))
           <template v-else>
             <div class="flex min-w-0 items-center gap-2">
               <p class="min-w-0 flex-1 truncate text-sm font-medium text-white" :title="image.displayName">{{ image.displayName }}</p>
-              <button class="shrink-0 rounded-lg bg-white/10 p-1.5 text-white/70 hover:bg-white/20 hover:text-white" aria-label="编辑展示名" @click.stop="startEdit(image)">
+              <button class="pointer-events-auto shrink-0 rounded-lg bg-white/10 p-1.5 text-white/70 hover:bg-white/20 hover:text-white" aria-label="编辑展示名" @click.stop="startEdit(image)" @dblclick.stop>
                 <Pencil class="w-3 h-3" />
               </button>
             </div>
@@ -246,6 +252,7 @@ onMounted(() => loadImages(true))
           class="absolute right-3 top-3 rounded-xl bg-rose-500/90 p-2 text-white opacity-100 transition-opacity hover:bg-rose-600 disabled:opacity-50 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
           :disabled="deletingId === image.id"
           @click.stop="handleDelete(image.id)"
+          @dblclick.stop
         >
           <Trash2 class="w-4 h-4" />
         </button>
