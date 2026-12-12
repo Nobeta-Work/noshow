@@ -15,6 +15,8 @@ export default defineConfig({
     proxy: {
       '/oauth2': { target: 'http://localhost:8081', changeOrigin: true },
       '/login/oauth2': { target: 'http://localhost:8081', changeOrigin: true },
+      '/i/': { target: 'http://localhost:8081', changeOrigin: true },
+      '/f/': { target: 'http://localhost:8081', changeOrigin: true },
       '/api': {
         target: 'http://localhost:8081',
         changeOrigin: true,

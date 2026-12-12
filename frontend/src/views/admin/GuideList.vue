@@ -1,108 +1,142 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { RefreshCw, SquarePen } from 'lucide-vue-next'
+import { computed, onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { Plus, SquarePen } from 'lucide-vue-next'
 import { getAdminGuides } from '@/api/guides'
 import { ApiError } from '@/types/api'
 import type { GuideAdminListItem, GuideStatus } from '@/types/guide'
+import AdminSearch from '@/components/admin/AdminSearch.vue'
+import GuideForm from '@/components/admin/GuideForm.vue'
 
+const router = useRouter()
+const route = useRoute()
+const labels = { ALL: '全部', PUBLISH: '已发布', REDIRECT: '直达', DRAFT: '草稿' }
+const statuses = Object.keys(labels) as (keyof typeof labels)[]
+const query = ref('')
+const filter = ref<GuideStatus | 'ALL'>('ALL')
 const guides = ref<GuideAdminListItem[]>([])
 const loading = ref(false)
-const errorMessage = ref('')
-
-const dateFormatter = new Intl.DateTimeFormat('zh-CN', {
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-  hour: '2-digit',
-  minute: '2-digit',
+const error = ref('')
+const success = ref('')
+const editorOpen = computed(() => route.name === 'admin-guide-create' || route.name === 'admin-guide-edit')
+const dateFormat = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium', timeStyle: 'short' })
+const filtered = computed(() => {
+  const text = query.value.trim().toLowerCase()
+  return guides.value.filter(item => (filter.value === 'ALL' || item.status === filter.value)
+    && (item.title + ' /guide/' + item.slug).toLowerCase().includes(text))
 })
 
-async function loadGuides() {
+let generation = 0
+async function load() {
+  const current = ++generation
   loading.value = true
-  errorMessage.value = ''
-
+  error.value = ''
   try {
-    guides.value = await getAdminGuides()
-  } catch (error) {
-    errorMessage.value = error instanceof ApiError ? error.message : 'GUIDE 列表加载失败'
+    const data = await getAdminGuides()
+    if (current === generation) guides.value = data
+  } catch (e) {
+    if (current === generation) error.value = e instanceof ApiError ? e.message : '导航列表加载失败'
   } finally {
-    loading.value = false
+    if (current === generation) loading.value = false
   }
 }
 
-function formatDate(value: string) {
-  return value ? dateFormatter.format(new Date(value)) : '-'
+function close() {
+  return router.replace({ name: 'admin-guides' })
 }
 
-function statusClass(status: GuideStatus) {
-  if (status === 'PUBLISH') return 'bg-emerald-500/10 text-emerald-500'
-  if (status === 'REDIRECT') return 'bg-sky-500/10 text-sky-500'
-  return 'bg-amber-500/10 text-amber-500'
+function saved(title: string) {
+  success.value = '已保存「' + title + '」'
+  void close()
+  void load()
 }
 
-onMounted(loadGuides)
+onMounted(load)
 </script>
 
 <template>
-  <section class="max-w-7xl mx-auto px-6 py-10">
-    <div class="flex flex-col gap-6 md:flex-row md:items-end md:justify-between mb-8">
-      <div>
-        <h1 class="font-heading text-3xl text-gray-900 dark:text-white">GUIDE 管理</h1>
-      </div>
+  <section>
+    <div class="adm-heading">
+      <h1>导航管理</h1>
+      <RouterLink class="adm-primary" to="/admin/guides/new"><Plus :size="17" />新建项目</RouterLink>
+    </div>
 
-      <div class="flex flex-wrap gap-3">
-        <button type="button" class="surface-button-secondary gap-2 px-5 py-3" :disabled="loading" @click="loadGuides">
-          <RefreshCw class="w-4 h-4" :class="{ 'animate-spin': loading }" />
-          刷新
+    <div class="adm-tools">
+      <div class="adm-filters" role="group" aria-label="按发布状态筛选">
+        <button v-for="status in statuses" :key="status" :aria-pressed="filter === status" @click="filter = status">
+          {{ labels[status] }}<small>{{ status === 'ALL' ? guides.length : guides.filter(g => g.status === status).length }}</small>
         </button>
-
-        <RouterLink to="/admin/guides/new" class="surface-button-primary px-5 py-3 text-sm font-medium">
-          新建 GUIDE
+      </div>
+      <AdminSearch v-model="query" placeholder="搜索标题或路径" />
+    </div>
+    <p v-if="success" role="status" class="adm-ok">{{ success }}</p>
+    <p v-if="loading" class="adm-empty" role="status">正在读取项目…</p>
+    <div v-else-if="error" class="adm-empty">
+      <p role="alert">{{ error }}</p>
+      <button class="adm-button" @click="load">重新加载</button>
+    </div>
+    <div v-else-if="!filtered.length" class="adm-empty">
+      {{ guides.length ? '没有符合条件的项目' : '还没有导航项目' }}
+      <button v-if="guides.length" class="adm-button" @click="query = ''; filter = 'ALL'">清除筛选</button>
+    </div>
+    <template v-else>
+      <div class="guide-row heading" aria-hidden="true">
+        <span>项目 / 路径</span><span>状态</span><span>排序值</span><span>更新时间</span><span>操作</span>
+      </div>
+      <article v-for="item in filtered" :key="item.id" class="guide-row">
+        <RouterLink class="project-link" :to="{ name: 'admin-guide-edit', params: { id: item.id } }" :title="item.title">
+          <strong class="truncate">{{ item.title }}</strong><small class="truncate">/guide/{{ item.slug }}</small>
         </RouterLink>
-      </div>
-    </div>
+        <span class="status" :data-status="item.status">{{ labels[item.status] }}</span>
+        <span class="order"><span class="sm:hidden">排序 </span>{{ item.sortOrder }}</span>
+        <time :datetime="item.updatedAt">{{ item.updatedAt ? dateFormat.format(new Date(item.updatedAt)) : '—' }}</time>
+        <div class="row-actions">
+          <RouterLink :to="{ name: 'admin-guide-edit', params: { id: item.id } }" :aria-label="'编辑' + item.title">
+            <SquarePen :size="14" />编辑
+          </RouterLink>
+          <RouterLink
+            v-if="item.status !== 'DRAFT'" :to="{ name: 'admin-guide-edit', params: { id: item.id }, query: { withdraw: '1' } }"
+            :aria-label="'撤下' + item.title"
+          >撤下</RouterLink>
+        </div>
+      </article>
+    </template>
 
-    <p v-if="errorMessage" class="mb-6 rounded-2xl bg-rose-500/10 px-4 py-3 text-sm text-rose-500">
-      {{ errorMessage }}
-    </p>
-
-    <div class="surface-panel overflow-hidden rounded-[2rem]">
-      <div class="grid grid-cols-[1.6fr_1fr_0.9fr_1fr_auto] gap-4 px-6 py-4 text-xs uppercase tracking-[0.2em] text-subtle border-b border-black/5">
-        <span>标题</span>
-        <span>Slug</span>
-        <span>状态</span>
-        <span>更新时间</span>
-        <span class="text-right">操作</span>
-      </div>
-
-      <div v-if="loading" class="px-6 py-12 text-sm text-muted">
-        正在加载 GUIDE 列表...
-      </div>
-
-      <div v-else-if="guides.length === 0" class="px-6 py-12 text-sm text-muted">
-        当前还没有 GUIDE，先创建第一个项目吧。
-      </div>
-
-      <div v-else class="divide-y divide-black/5">
-        <article v-for="guide in guides" :key="guide.id" class="grid grid-cols-1 gap-3 px-6 py-5 md:grid-cols-[1.6fr_1fr_0.9fr_1fr_auto] md:items-center">
-          <div>
-            <h2 class="truncate text-base text-gray-900 dark:text-white" :title="guide.title">{{ guide.title }}</h2>
-          </div>
-          <p class="text-sm text-muted">{{ guide.slug }}</p>
-          <p class="text-sm">
-            <span class="inline-flex rounded-full px-3 py-1 text-xs tracking-[0.18em] uppercase" :class="statusClass(guide.status)">
-              {{ guide.status }}
-            </span>
-          </p>
-          <p class="text-sm text-muted">{{ formatDate(guide.updatedAt) }}</p>
-          <div class="flex justify-end">
-            <RouterLink :to="`/admin/guides/${guide.id}/edit`" class="surface-button-secondary gap-2 px-4 py-2">
-              <SquarePen class="w-4 h-4" />
-              编辑
-            </RouterLink>
-          </div>
-        </article>
-      </div>
-    </div>
+    <GuideForm
+      v-if="editorOpen" :key="route.fullPath" :id="route.params.id ? Number(route.params.id) : undefined"
+      :withdraw="route.query.withdraw === '1'" @dismiss="close" @saved="saved"
+    />
   </section>
 </template>
+
+<style scoped>
+.guide-row {
+  display: grid; align-items: center; gap: 18px; padding: 15px 12px;
+  grid-template-columns: minmax(0,1fr) 95px 76px 150px 110px;
+  border-bottom: 1px solid var(--line); font-size: 14px;
+}
+.guide-row:not(.heading):hover { background: #819ffd0a; }
+.heading, .guide-row small, time { font-size: 13px; color: var(--adm-muted); }
+.heading { padding-top: 0; }
+.project-link { display: grid; min-width: 0; gap: 3px; }
+strong { font-weight: 500; font-size: 16px; }
+.status { display: flex; align-items: center; gap: 7px; font-size: 13px; color: #9cd9bc; }
+.status::before { content: ''; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.status[data-status=DRAFT] { color: var(--gold); }
+.status[data-status=REDIRECT] { color: var(--adm-blue); }
+.order { color: #ccdaf4; font-variant-numeric: tabular-nums; }
+.row-actions, .row-actions a { display: flex; align-items: center; }
+.row-actions { gap: 18px; color: var(--adm-blue); }
+.row-actions a { gap: 6px; min-height: 38px; }
+.guide-row a:hover { color: white; text-decoration: underline; text-underline-offset: 5px; }
+@media (max-width: 810px) {
+  .guide-row { grid-template-columns: minmax(0,1fr) 72px 68px 106px; gap: 10px; }
+  time, .heading span:nth-child(4) { display: none; }
+}
+@media (max-width: 640px) {
+  .heading { display: none; }
+  .guide-row { grid-template-columns: minmax(0,1fr) auto; padding: 14px 0; }
+  .status { justify-self: end; }
+  .row-actions { justify-self: end; }
+}
+</style>

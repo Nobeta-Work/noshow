@@ -4,30 +4,36 @@ import cn.nobeta.backend.common.response.ApiResponse;
 import cn.nobeta.backend.common.response.CursorPageResponse;
 import cn.nobeta.backend.media.dto.GalleryImageListItemResponse;
 import cn.nobeta.backend.media.service.GalleryImageService;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 @RestController
-@RequestMapping("/api")
+@RequestMapping("/api/public/gallery-images")
 public class PublicGalleryController {
 
-    private static final Logger log = LoggerFactory.getLogger(PublicGalleryController.class);
     private final GalleryImageService galleryImageService;
 
     public PublicGalleryController(GalleryImageService galleryImageService) {
         this.galleryImageService = galleryImageService;
     }
 
-    @GetMapping("/public/gallery-images")
+    @GetMapping
     public ApiResponse<CursorPageResponse<GalleryImageListItemResponse>> galleryImages(
         @RequestParam(required = false) Long cursor,
-        @RequestParam(defaultValue = "24") int limit
+        @RequestParam(defaultValue = "24") int limit,
+        @RequestParam(required = false) String q,
+        @RequestParam(required = false) String tag,
+        @RequestParam(defaultValue = "newest") String sort
     ) {
-        log.debug("GET /api/public/gallery-images");
-        return ApiResponse.success(galleryImageService.list(cursor, limit));
+        return ApiResponse.success(galleryImageService.list(cursor, limit, q, tag, sort, true));
+    }
+
+    @GetMapping("/tags")
+    public ApiResponse<List<String>> tags() {
+        return ApiResponse.success(galleryImageService.tags(false));
     }
 }

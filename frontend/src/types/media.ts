@@ -9,10 +9,22 @@ export interface StoredFileListItem {
   uploadedAt: string
 }
 
-export interface GalleryImageListItem {
+export interface GalleryImageFilters {
+  q?: string
+  tag?: string
+  sort?: 'newest' | 'oldest' | 'title'
+  shown?: boolean
+}
+
+export interface GalleryImageMetadata {
+  displayName: string
+  tags: string[]
+  shown: boolean
+}
+
+export interface GalleryImageListItem extends GalleryImageMetadata {
   id: number
   originalFilename: string
-  displayName: string
   contentType: string
   fileSize: number
   width: number | null

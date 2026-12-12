@@ -1,12 +1,16 @@
 package cn.nobeta.backend.media.model;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 public class GalleryImage {
 
     private Long id;
     private String originalFilename;
     private String displayName;
+    private boolean shown;
+    private List<String> tags = new ArrayList<>();
     private String contentType;
     private Long fileSize;
     private Integer width;
@@ -37,6 +41,22 @@ public class GalleryImage {
 
     public void setDisplayName(String displayName) {
         this.displayName = displayName;
+    }
+
+    public boolean isShown() {
+        return shown;
+    }
+
+    public void setShown(boolean shown) {
+        this.shown = shown;
+    }
+
+    public List<String> getTags() {
+        return tags;
+    }
+
+    public void setTags(List<String> tags) {
+        this.tags = tags;
     }
 
     public String getContentType() {

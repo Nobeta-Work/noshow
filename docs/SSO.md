@@ -8,7 +8,7 @@ NoShow 从 v0.6.0 开始支持作为 RP（接入应用）使用 Para Auth 登录
 
 ### 1. 数据库升级与管理员绑定
 
-已有数据库执行 [v0.6.0 升级脚本](../backend/sql/v0.6.0_update.sql)。新安装的 [初始化脚本](../backend/sql/01_schema.sql) 已包含 `admin_sso_identity` 表。
+从 v0.6.0 升级时执行 [v0.7.0 增量脚本](../infra/mysql/v0.7.0_update.sql)，已有管理员绑定继续生效。新部署执行 [全量初始化脚本](../infra/mysql/init.sql)，其中包含 `admin_sso_identity` 表。
 
 绑定前需要已有 NoShow 本地管理员账号。在 Para Auth 获取该用户的稳定 `subject`（OIDC 的 `sub`），将它关联到正确的 `admin_user.id`：
 
@@ -58,6 +58,8 @@ NOSHOW_INIT_ADMIN_ENABLED=false
 
 默认开发回调为 `http://localhost:5173/login/oauth2/code/para`，默认前端源为 `http://localhost:5173`。生产环境必须显式设置这两个地址。使用 HTTP 本地回调需要 Para Auth 显式允许本地 HTTP。Vite 已配置开发授权入口与回调代理。
 
+若旧版媒体文件保存在容器内，先将媒体目录备份到宿主机，挂载到 `NOSHOW_STORAGE_ROOT_PATH` 指定的容器路径并确认数据完整。重建容器会丢失其可写层中的文件。
+
 修改 `.env` 后重新创建容器，使新变量生效；仅重启旧容器不会更新环境变量：
 
 ```bash
@@ -106,9 +108,13 @@ nginx -t && nginx -s reload
 
 ## 登录、退出与关闭 SSO
 
-启用后，登录页显示“使用 Para Auth 登录”。成功后返回 `/admin/guides`，未绑定用户显示无权限提示。原本的本地密码登录接口返回 `403 SSO_REQUIRED`，旧本地密码会话不能继续访问管理接口。
+启用 SSO 后，首页、画廊与公开导航无需登录。进入管理页面时，前端先确认 NoShow 会话。会话不存在会自动跳转到 `/oauth2/authorization/para`。如果 Para Auth 仍有登录态并允许本次授权，可直接回到管理页。需要登录或确认授权时由 Para Auth 展示相应页面。
 
-退出只清除 NoShow 本地会话，Para Auth 中心会话仍保留，下次登录可以复用。中心停用或撤销授权不会主动通知 NoShow 注销本地会话；需要立即撤销 NoShow 管理权限时，删除本地绑定或停用本地管理员。
+授权成功后，后端固定跳转到前端 `/admin/login?sso=complete`。这是站内落地页，注册到认证中心的回调地址仍是 `/login/oauth2/code/para`。前端通过 `/api/admin/auth/me` 验证新会话后，恢复当前标签页之前访问的受保护管理路由。目标路径暂存在 `sessionStorage`，拿到即删除。存储不可用或路由无效时回到 `/admin/guides`。
+
+未绑定、授权失败或回调后无法取得会话时，前端停止自动跳转，显示原因和重试入口。原本的本地密码登录接口返回 `403 SSO_REQUIRED`，旧本地密码会话不能继续访问管理接口。
+
+主动退出后回到首页，只清除 NoShow 本地会话，Para Auth 中心会话仍保留，下次进入管理页可以复用。中心停用或撤销授权不会主动通知 NoShow 注销本地会话；需要立即撤销 NoShow 管理权限时，删除本地绑定或停用本地管理员。
 
 关闭 SSO 时设置：
 
@@ -124,6 +130,8 @@ NOSHOW_SSO_ENABLED=false
 
 写操作需要 CSRF 令牌。先携带同一会话 Cookie 请求 `GET /api/admin/auth/csrf`，再将返回的 `token` 放入返回的 `headerName` 指定的请求头。登录后重新获取令牌。NoShow 前端已经自动处理。
 
+管理业务接口返回 401 或 403 时，前端会合并并发检查，通过 `/api/admin/auth/me` 复核会话。会话失效时才重新登录。权限不足或令牌校验失败且会话仍有效时，保留原请求错误。登录恢复后不会自动重发保存、删除或上传请求。整页跳转可能丢失尚未保存的编辑内容。
+
 ## 部署验证与排查
 
 1. `GET /api/admin/auth/config` 应返回 200，`data.ssoEnabled` 为 `true`。
@@ -133,16 +141,17 @@ NOSHOW_SSO_ENABLED=false
    curl -sS -D - -o /dev/null https://nobeta.cn/oauth2/authorization/para
    ```
 
-3. 已绑定管理员完成登录后能访问管理页面；未绑定用户不能登录。
+3. 已绑定管理员直接打开 `/admin/images`，完成授权后应回到该页。未绑定账号应显示无权限提示并停止重定向。
 4. 匿名访问 `/api/admin/auth/me` 应返回 401，退出后也不能访问管理接口。
-5. 删除管理员绑定或停用本地账号后，其下一次管理请求应被拒绝。
+5. 保留认证中心的登录态，仅使 NoShow 会话过期，再切换管理页。应自动恢复身份并回到目标页。
+6. 删除管理员绑定或停用本地账号后，其下一次管理请求应被拒绝。
 
 | 现象 | 排查方向 |
 | --- | --- |
 | 授权入口返回 200 HTML | 缺少 `/oauth2/` 代理，请求落入 SPA 回退 |
 | 登录后回调显示前端错误页 | 检查 `/login/oauth2/` 是否代理到 NoShow 后端 |
 | 配置接口返回 401 | 检查部署的 JAR 版本以及 `/api/` 代理目标 |
-| 登录入口仍显示本地密码 | 检查 `NOSHOW_SSO_ENABLED` 及容器是否重新创建 |
+| 管理页仍显示本地密码 | 检查 `NOSHOW_SSO_ENABLED` 及容器是否重新创建 |
 | Para Auth 拒绝回调 | 核对客户端登记值与 `PARA_AUTH_REDIRECT_URI` 是否精确一致 |
 | 已认证但显示无管理权限 | 核对 issuer、subject、本地管理员 ID 和 enabled 状态 |
 | 登录后请求仍返回 401 | 检查 Cookie、访问域名、HTTPS 及前后端是否同源 |

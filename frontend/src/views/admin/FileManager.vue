@@ -1,140 +1,176 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
-import { LoaderCircle, RefreshCw, Trash2, Upload } from 'lucide-vue-next'
+import { computed, onMounted, ref } from 'vue'
+import { Copy, Download, FileText, Trash2, Upload } from 'lucide-vue-next'
+import { deleteAdminFile, getAdminFiles, uploadAdminFile } from '@/api/media'
+import { copyUrl, formatSize, useUploadBatch } from '@/components/admin/mediaTools'
 import { ApiError } from '@/types/api'
 import type { StoredFileListItem } from '@/types/media'
-import { getAdminFiles, uploadAdminFile, deleteAdminFile } from '@/api/media'
 
 const files = ref<StoredFileListItem[]>([])
+const uploadInput = ref<HTMLInputElement>()
 const loading = ref(false)
-const loadingMore = ref(false)
-const uploading = ref(false)
-const errorMessage = ref('')
-const successMessage = ref('')
-const uploadInput = ref<HTMLInputElement | null>(null)
-const deletingId = ref<number | null>(null)
+const deleting = ref(false)
+const dragging = ref(false)
+const error = ref('')
+const notice = ref('')
 const nextCursor = ref<number | null>(null)
 const hasMore = ref(false)
+const date = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'medium' })
+const { run, progress, failures } = useUploadBatch(uploadAdminFile)
+const busy = computed(() => !!progress.value || loading.value || deleting.value)
 
-async function loadFiles(reset = true) {
-  if (loading.value || loadingMore.value) return
-  reset ? loading.value = true : loadingMore.value = true
-  errorMessage.value = ''
-
+async function load(append = false) {
+  if (busy.value) return
+  loading.value = true
+  error.value = ''
+  if (!append) {
+    files.value = []
+    nextCursor.value = null
+    hasMore.value = false
+  }
   try {
-    const page = await getAdminFiles(reset ? null : nextCursor.value)
-    files.value = reset ? page.items : [...files.value, ...page.items]
+    const page = await getAdminFiles(nextCursor.value)
+    files.value.push(...page.items)
     nextCursor.value = page.nextCursor
     hasMore.value = page.hasMore
-  } catch (error) {
-    errorMessage.value = error instanceof ApiError ? error.message : '文件列表加载失败'
+  } catch (e) {
+    error.value = e instanceof ApiError ? e.message : '文件列表加载失败'
   } finally {
     loading.value = false
-    loadingMore.value = false
   }
 }
 
-async function handlePickFile(event: Event) {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.item(0)
-  if (!file) return
+async function upload(items?: FileList | null) {
+  dragging.value = false
+  if (busy.value || !items?.length) return
+  error.value = notice.value = ''
+  const ids = await run(items)
+  if (uploadInput.value) uploadInput.value.value = ''
+  if (ids.length) {
+    notice.value = '已上传 ' + ids.length + ' 个文件'
+    await load()
+  }
+}
 
-  uploading.value = true
-  errorMessage.value = ''
-  successMessage.value = ''
+async function copy(file: StoredFileListItem) {
+  notice.value = await copyUrl(file.downloadUrl)
+}
 
+async function remove(file: StoredFileListItem) {
+  if (busy.value || !window.confirm('确定删除「' + file.originalFilename + '」？已分享的链接也会失效。')) return
+  deleting.value = true
+  error.value = notice.value = ''
   try {
-    await uploadAdminFile(file)
-    successMessage.value = '文件上传成功'
-    await loadFiles(true)
-  } catch (error) {
-    errorMessage.value = error instanceof ApiError ? error.message : '文件上传失败'
+    await deleteAdminFile(file.id)
+    files.value = files.value.filter(item => item.id !== file.id)
+    notice.value = '文件已删除'
+  } catch (e) {
+    error.value = e instanceof ApiError ? e.message : '文件删除失败，请稍后重试'
   } finally {
-    uploading.value = false
-    if (uploadInput.value) uploadInput.value.value = ''
+    deleting.value = false
   }
+  if (!files.value.length && hasMore.value) await load()
 }
 
-async function handleDelete(id: number) {
-  if (deletingId.value !== null) return
-  if (!confirm('确定要删除这个文件吗？此操作不可撤销。')) return
-
-  deletingId.value = id
-  errorMessage.value = ''
-  successMessage.value = ''
-
-  try {
-    await deleteAdminFile(id)
-    files.value = files.value.filter((f) => f.id !== id)
-    successMessage.value = '文件已删除'
-  } catch (error) {
-    errorMessage.value = error instanceof ApiError ? error.message : '文件删除失败'
-  } finally {
-    deletingId.value = null
-  }
-}
-
-onMounted(() => loadFiles(true))
+onMounted(() => void load())
 </script>
 
 <template>
-  <section class="max-w-7xl mx-auto px-6 py-10">
-    <div class="flex flex-col gap-6 md:flex-row md:items-end md:justify-between mb-8">
-      <div>
-        <h1 class="font-heading text-3xl text-gray-900 dark:text-white">文件管理</h1>
-      </div>
-
-      <div class="flex flex-wrap gap-3">
-        <button type="button" class="surface-button-secondary gap-2 px-5 py-3" :disabled="loading || uploading" @click="loadFiles(true)">
-          <RefreshCw class="w-4 h-4" :class="{ 'animate-spin': loading }" />
-          刷新
-        </button>
-        <label class="surface-button-primary gap-2 px-5 py-3 text-sm font-medium cursor-pointer" :class="{ 'pointer-events-none opacity-60': uploading }">
-          <Upload class="w-4 h-4" />
-          上传文件
-          <input ref="uploadInput" type="file" class="hidden" @change="handlePickFile" />
-        </label>
-      </div>
+  <section>
+    <div class="adm-heading">
+      <h1>文件管理</h1>
+      <button type="button" class="adm-primary" :disabled="busy" @click="uploadInput?.click()">
+        <Upload :size="16" />上传文件
+      </button>
     </div>
-
-    <p v-if="uploading" class="mb-6 inline-flex items-center gap-2 rounded-2xl bg-emerald-500/10 px-4 py-3 text-sm text-emerald-600 dark:text-emerald-400"><LoaderCircle class="h-4 w-4 animate-spin" />正在上传文件</p>
-    <p v-else-if="successMessage" class="mb-6 rounded-2xl bg-emerald-500/10 px-4 py-3 text-sm text-emerald-600 dark:text-emerald-400">{{ successMessage }}</p>
-    <p v-if="errorMessage" class="mb-6 rounded-2xl bg-rose-500/10 px-4 py-3 text-sm text-rose-500">{{ errorMessage }}</p>
-
-    <div class="surface-panel overflow-hidden rounded-[2rem]">
-      <div v-if="loading" class="px-6 py-12 text-sm text-muted">正在加载文件...</div>
-      <div v-else-if="files.length === 0 && !errorMessage" class="px-6 py-12 text-sm text-muted">暂无文件</div>
-      <div v-else-if="files.length" class="divide-y divide-black/5">
-        <article
-          v-for="file in files"
-          :key="file.id"
-          class="grid min-w-0 gap-3 px-6 py-5 md:grid-cols-[minmax(0,1.8fr)_0.6fr_0.8fr_auto] md:items-center"
-        >
-          <div class="min-w-0">
-            <h2 class="truncate text-base text-gray-900 dark:text-white" :title="file.originalFilename">{{ file.originalFilename }}</h2>
-            <p class="truncate text-xs text-muted" :title="file.contentType">{{ file.contentType }}</p>
-          </div>
-          <p class="text-sm text-muted">{{ file.extension ?? '-' }}</p>
-          <p class="text-sm text-muted">{{ Math.round(file.fileSize / 1024) }} KB</p>
-          <div class="flex shrink-0 justify-end gap-2">
-            <a :href="file.downloadUrl" class="surface-button-secondary whitespace-nowrap px-4 py-2 text-sm" target="_blank" rel="noopener noreferrer">下载</a>
-            <button
-              class="surface-button-secondary px-3 py-2 text-sm text-rose-500 hover:bg-rose-500/10 disabled:opacity-50"
-              :disabled="deletingId === file.id"
-              @click="handleDelete(file.id)"
-            >
-              <Trash2 class="w-4 h-4" />
-            </button>
-          </div>
-        </article>
+    <input ref="uploadInput" hidden multiple type="file" @change="upload(uploadInput?.files)" />
+    <button
+      type="button" class="drop" :class="{ dragging }" :disabled="busy"
+      @click="uploadInput?.click()" @dragover.prevent="dragging = !busy"
+      @dragleave="dragging = false" @drop.prevent="upload($event.dataTransfer?.files)"
+    >
+      <Upload :size="20" /><span>拖放文件到这里，或点击选择多个文件</span>
+    </button>
+    <p v-if="progress || notice" class="adm-ok" role="status">{{ progress || notice }}</p>
+    <p v-if="failures.length" class="adm-error" role="alert">{{ failures.join('；') }}</p>
+    <p v-if="error" class="adm-error" role="alert">
+      {{ error }} <button v-if="!files.length" class="adm-button" @click="load()">重试</button>
+    </p>
+    <div v-if="files.length">
+      <div class="file-row labels" aria-hidden="true">
+        <span>文件名</span><span>大小</span><span>上传日期</span><span>操作</span>
       </div>
+      <article v-for="file in files" :key="file.id" class="file-row">
+        <div class="identity">
+          <span class="file-icon">
+            <span v-if="file.extension && file.extension.length <= 5">{{ file.extension }}</span>
+            <FileText v-else :size="18" />
+          </span>
+          <div>
+            <h2 :title="file.originalFilename">{{ file.originalFilename }}</h2>
+            <p class="adm-muted" :title="file.contentType">{{ file.contentType }}</p>
+          </div>
+        </div>
+        <span>{{ formatSize(file.fileSize) }}</span>
+        <time :datetime="file.uploadedAt">{{ date.format(new Date(file.uploadedAt)) }}</time>
+        <div class="commands">
+          <a
+            class="adm-icon" :href="file.downloadUrl" :download="file.originalFilename"
+            title="下载" :aria-label="'下载 ' + file.originalFilename"
+            target="_blank" rel="noopener noreferrer"
+          ><Download :size="17" /></a>
+          <button
+            type="button" class="adm-icon" title="复制链接" :aria-label="'复制链接 ' + file.originalFilename"
+            @click="copy(file)"
+          ><Copy :size="16" /></button>
+          <button
+            type="button" class="adm-icon danger" title="删除" :aria-label="'删除 ' + file.originalFilename"
+            :disabled="busy" @click="remove(file)"
+          ><Trash2 :size="16" /></button>
+        </div>
+      </article>
     </div>
-
-    <div v-if="hasMore" class="flex justify-center pt-8">
-      <button type="button" class="surface-button-secondary gap-2 px-5 py-3 text-sm" :disabled="loadingMore" @click="loadFiles(false)">
-        <LoaderCircle v-if="loadingMore" class="h-4 w-4 animate-spin" />
-        {{ loadingMore ? '加载中' : '加载更多文件' }}
+    <div v-else-if="!error" class="adm-empty" role="status">{{ loading ? '正在载入文件…' : '暂时没有文件' }}</div>
+    <div v-if="hasMore" class="adm-more">
+      <button class="adm-button" type="button" :disabled="busy" @click="load(true)">
+        {{ loading ? '正在载入…' : '加载更多' }}
       </button>
     </div>
   </section>
 </template>
+
+<style scoped>
+.drop {
+  display: flex; justify-content: center; align-items: center; gap: 10px; width: 100%; padding: 28px 10px;
+  color: var(--adm-muted); border: 1px dashed #95b9ff61; background: #12244969;
+  border-radius: 9px; font-size: 14px; margin-bottom: 14px;
+}
+.drop > * { pointer-events: none; }
+.drop:enabled:is(:hover,.dragging) { color: #edf4ff; border-color: var(--adm-blue); background: #182d59; }
+.file-row {
+  display: grid; grid-template-columns: minmax(0,1fr) 95px 120px 120px; gap: 18px;
+  align-items: center; padding: 16px 0; color: var(--adm-muted); font-size: 13px; border-bottom: 1px solid var(--line);
+}
+.labels { font-size: 12px; padding-bottom: 10px; }
+.labels span:last-child { text-align: right; padding-right: 12px; }
+.identity, .commands, .file-icon { display: flex; align-items: center; }
+.identity { gap: 14px; min-width: 0; }
+.identity div { min-width: 0; }
+.identity :is(h2,p) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+h2 { font-size: 15px; margin-bottom: 3px; color: #edf3ff; }
+.file-icon {
+  color: var(--adm-blue); flex: none; width: 44px; height: 44px; border-radius: 8px; background: #1b2c4c;
+  justify-content: center; font-size: 10px; text-transform: uppercase; font-weight: 600;
+}
+.commands { justify-content: flex-end; }
+@media (max-width: 760px) {
+  .file-row { grid-template-columns: auto 1fr auto; gap: 9px 12px; font-size: 12px; padding-block: 15px 6px; }
+  .labels { display: none; }
+  .identity { grid-column: 1 / -1; gap: 10px; }
+  .commands .adm-icon { width: 36px; }
+}
+@media (max-width: 480px) {
+  .drop { display: none; }
+  .file-row { gap: 6px; }
+}
+</style>

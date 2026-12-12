@@ -1,936 +1,388 @@
+<script lang="ts">
+import { defineComponent } from 'vue'
+
+// Retain the current part of the orbit while the visitor explores the site.
+let lastGuide = ''
+export default defineComponent({
+  beforeRouteEnter(_to, from) {
+    if (from.name === 'guide-project' && typeof from.params.slug === 'string') lastGuide = from.params.slug
+  },
+})
+</script>
+
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUpRight, Compass } from 'lucide-vue-next'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import { RouterLink } from 'vue-router'
-import { getPublicGuides } from '@/api/guides'
-import { useTheme } from '@/composables/useTheme'
-import { GUIDE_DATA_SOURCE, getPublicGuideProjects } from '@/config/guideProjects'
+import { getPublicGalleryImages } from '@/api/media'
+import GuideIcon from '@/components/GuideIcon.vue'
+import TreeLandscape from '@/components/tree/TreeLandscape.vue'
+import { nodeStyle, orbitPage } from '@/components/tree/orbit'
+import { fetchGuideList } from '@/composables/usePublicGuides'
+import { GUIDE_DATA_SOURCE } from '@/config/guideProjects'
 import type { GuidePublicListItem } from '@/types/guide'
 
-type PortalGuide = Pick<GuidePublicListItem, 'slug' | 'title' | 'subtitle' | 'description' | 'logoUrl' | 'status' | 'mainUrl'>
+const smallScreen = matchMedia('(max-width: 620px)')
+const compact = ref(smallScreen.matches)
+const eclipse = ref(false)
+const guides = ref<GuidePublicListItem[]>([])
+const status = ref('')
+const index = ref(0)
+const page = computed(() => orbitPage(index.value, guides.value.length, compact.value))
+const visible = computed(() => guides.value.slice(page.value.start, page.value.start + page.value.size))
+const nodes = computed(() => visible.value.map(guide => ({ guide, target: link(guide) })))
+const jumps = ref<HTMLElement>()
+const direction = ref('forward')
+const hovered = ref('')
+const cover = ref('')
+let coverRequested = false
+let wheelUntil = 0
+let swipe: Touch | undefined
+let blockTapUntil = 0
 
-const pageRoot = ref<HTMLElement | null>(null)
-const canvasRef = ref<HTMLCanvasElement | null>(null)
-const viewportWidth = ref(1440)
-const viewportHeight = ref(900)
-const guides = ref<PortalGuide[]>(getPublicGuideProjects())
-const activePage = ref(0)
-const flagPage = ref(1)
-const isTransitioning = ref(false)
-const expandedMobileCards = ref<Record<'left' | 'right', number[]>>({ left: [], right: [] })
-const { isDark } = useTheme()
-
-const guideItems = computed(() => guides.value)
-const visibleCount = computed(() => {
-  if (viewportWidth.value < 680) return viewportHeight.value >= 860 ? 8 : 6
-  return 6
-})
-const pageCount = computed(() => Math.max(1, Math.ceil(guideItems.value.length / visibleCount.value)))
-const pageItems = computed(() => guideItems.value.slice(activePage.value * visibleCount.value, activePage.value * visibleCount.value + visibleCount.value))
-const splitIndex = computed(() => Math.ceil(pageItems.value.length / 2))
-const leftItems = computed(() => pageItems.value.slice(0, splitIndex.value))
-const rightItems = computed(() => pageItems.value.slice(splitIndex.value))
-const pageProgress = computed(() => pageCount.value <= 1 ? 0 : activePage.value / (pageCount.value - 1))
-const boatWrapPhase = ref<'idle' | 'exit' | 'reset' | 'enter'>('idle')
-const boatStyle = computed(() => {
-  if (boatWrapPhase.value === 'exit') return { left: '112%' }
-  if (boatWrapPhase.value === 'reset') return { left: '-12%', transition: 'none' }
-  if (boatWrapPhase.value === 'enter') return { left: '15%' }
-  return { left: `${15 + pageProgress.value * 70}%` }
-})
-const currentPageLabel = computed(() => String(flagPage.value))
-
-let transitionTimer: number | undefined
-let flagTimer: number | undefined
-let boatExitTimer: number | undefined
-let boatEnterTimer: number | undefined
-let boatFinishTimer: number | undefined
-let resizeObserver: ResizeObserver | undefined
-let touchStartX = 0
-let touchStartY = 0
-
-async function loadGuides() {
-  const staticGuides = getPublicGuideProjects()
-  if (GUIDE_DATA_SOURCE === 'STATIC') {
-    guides.value = staticGuides
-    return
+function link(guide: GuidePublicListItem) {
+  const url = guide.mainUrl?.trim() ?? ''
+  if (guide.status === 'REDIRECT' && /^(?:https?:\/\/|\/(?!\/))[^\s\\]*$/i.test(url)) {
+    if (/^\/(?:(?:gallery|guide|admin)(?:[/?#]|$)|[?#]|$)/.test(url)) return { to: url }
+    return { href: url }
   }
+  return { to: '/guide/' + encodeURIComponent(guide.slug) }
+}
 
+function galleryPreview(guide: GuidePublicListItem) {
+  return guide.status === 'REDIRECT' && guide.mainUrl === '/gallery' && !guide.logoUrl
+}
+
+function hover(event: PointerEvent, guide: GuidePublicListItem) {
+  if (event.pointerType !== 'mouse' || hovered.value === guide.slug) return
+  hovered.value = guide.slug
+  if (!coverRequested && galleryPreview(guide) && GUIDE_DATA_SOURCE !== 'STATIC') {
+    coverRequested = true
+    getPublicGalleryImages(null, 1).then(data => {
+      cover.value = data.items[0]?.downloadUrl ?? ''
+    }).catch(() => { /* The gallery glyph is also the offline preview. */ })
+  }
+}
+function clearHover() { hovered.value = '' }
+function onPointerDown(event: PointerEvent) {
+  if (event.pointerType !== 'mouse') clearHover()
+}
+function resize() {
+  compact.value = smallScreen.matches
+  clearHover()
+}
+
+function select(target: number) {
+  const { size, current, count } = page.value
+  if (count < 2 || target === current) return
+  clearHover()
+  direction.value = target > current ? 'forward' : 'back'
+  index.value = ((target + count) % count) * size
+}
+
+watch(page, async () => {
+  await nextTick()
+  const strip = jumps.value
+  const active = strip?.querySelector<HTMLElement>('[aria-current="page"]')
+  if (strip && active) strip.scrollLeft = active.offsetLeft - (strip.clientWidth - active.offsetWidth) / 2
+})
+
+function keydown(event: KeyboardEvent) {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented || page.value.count < 2) return
+  if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+  event.preventDefault()
+  if (!event.repeat) select(page.value.current + (event.key === 'ArrowLeft' ? -1 : 1))
+}
+
+function wheel(event: WheelEvent) {
+  if (event.ctrlKey || event.metaKey || performance.now() < wheelUntil || innerHeight < 540) return
+  const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : event.deltaY
+  if (Math.abs(delta) < (event.deltaMode ? 1 : 12)) return
+  wheelUntil = performance.now() + 560
+  select(page.value.current + Math.sign(delta))
+}
+
+function touchStart(event: TouchEvent) {
+  swipe = event.touches.length === 1 ? event.touches[0] : undefined
+  blockTapUntil = 0
+}
+function cancelTouch() { swipe = undefined }
+function touchEnd(event: TouchEvent) {
+  const start = swipe
+  swipe = undefined
+  const end = event.changedTouches[0]
+  if (!start || !end || start.identifier !== end.identifier) return
+  const dx = end.clientX - start.clientX
+  if (Math.abs(dx) < Math.max(42, Math.abs(end.clientY - start.clientY) * 1.45)) return
+  blockTapUntil = performance.now() + 350
+  select(page.value.current - Math.sign(dx))
+}
+function guardTap(event: MouseEvent) {
+  if (event.detail && performance.now() < blockTapUntil) {
+    event.preventDefault()
+    event.stopPropagation()
+  }
+}
+
+onMounted(async () => {
+  smallScreen.addEventListener('change', resize)
+  window.addEventListener('keydown', keydown)
+  window.addEventListener('blur', clearHover)
   try {
-    guides.value = await getPublicGuides()
+    const rows = await fetchGuideList()
+    guides.value = rows
+    index.value = Math.max(0, rows.findIndex(g => g.slug === lastGuide))
+    if (!rows.length) status.value = '尚无已发布的导航'
   } catch {
-    guides.value = staticGuides
-  }
-}
-
-function goToPage(nextPage: number) {
-  if (isTransitioning.value || pageCount.value <= 1) return
-  const target = Math.max(0, Math.min(pageCount.value - 1, nextPage))
-  if (target === activePage.value) return
-
-  isTransitioning.value = true
-  expandedMobileCards.value = { left: [], right: [] }
-  activePage.value = target
-  if (flagTimer) window.clearTimeout(flagTimer)
-  if (transitionTimer) window.clearTimeout(transitionTimer)
-  flagTimer = window.setTimeout(() => { flagPage.value = target + 1 }, 390)
-  transitionTimer = window.setTimeout(() => { isTransitioning.value = false }, 900)
-}
-
-function loopToFirstPage() {
-  if (isTransitioning.value || pageCount.value <= 1) return
-
-  if (reduceMotion) {
-    expandedMobileCards.value = { left: [], right: [] }
-    activePage.value = 0
-    flagPage.value = 1
-    boatWrapPhase.value = 'idle'
-    return
-  }
-
-  isTransitioning.value = true
-  expandedMobileCards.value = { left: [], right: [] }
-  boatWrapPhase.value = 'exit'
-  if (flagTimer) window.clearTimeout(flagTimer)
-  if (transitionTimer) window.clearTimeout(transitionTimer)
-  if (boatExitTimer) window.clearTimeout(boatExitTimer)
-  if (boatEnterTimer) window.clearTimeout(boatEnterTimer)
-  if (boatFinishTimer) window.clearTimeout(boatFinishTimer)
-
-  boatExitTimer = window.setTimeout(() => {
-    boatWrapPhase.value = 'reset'
-    activePage.value = 0
-    flagPage.value = 1
-
-    boatEnterTimer = window.setTimeout(() => {
-      boatWrapPhase.value = 'enter'
-      boatFinishTimer = window.setTimeout(() => {
-        boatWrapPhase.value = 'idle'
-        isTransitioning.value = false
-      }, 800)
-    }, 34)
-  }, 390)
-}
-
-function goNext() {
-  if (activePage.value === pageCount.value - 1) loopToFirstPage()
-  else goToPage(activePage.value + 1)
-}
-function goPrevious() { goToPage(activePage.value - 1) }
-
-function handleTouchStart(event: TouchEvent) {
-  const touch = event.changedTouches[0]
-  if (!touch) return
-  touchStartX = touch.clientX
-  touchStartY = touch.clientY
-}
-
-function handleTouchEnd(event: TouchEvent) {
-  if (viewportWidth.value >= 680) return
-  const touch = event.changedTouches[0]
-  if (!touch) return
-  const deltaX = touch.clientX - touchStartX
-  const scrollDeltaY = touchStartY - touch.clientY
-  if (Math.abs(scrollDeltaY) < 38 || Math.abs(scrollDeltaY) < Math.abs(deltaX) * 1.15) return
-  scrollDeltaY > 0 ? goNext() : goPrevious()
-}
-
-function estimateTextUnits(value: string) {
-  return Array.from(value).reduce((total, character) => total + (/[^\u0000-\u00ff]/.test(character) ? 1 : 0.58), 0)
-}
-
-function cardWidthStyle(guide: PortalGuide) {
-  const headingUnits = estimateTextUnits(guide.title) * 1.08
-    + estimateTextUnits(guide.subtitle ?? '') * 0.72
-    + (guide.subtitle ? 1.1 : 0)
-  const descriptionUnits = estimateTextUnits(guide.description) * 0.66
-  const contentUnits = Math.max(headingUnits, descriptionUnits)
-  const width = Math.min(31, Math.max(15.5, 12.2 + contentUnits * 0.72))
-  return { '--card-width': `${width}rem` }
-}
-
-function toggleMobileCard(rowIndex: number, side: 'left' | 'right') {
-  const oppositeSide = side === 'left' ? 'right' : 'left'
-  const isExpanded = expandedMobileCards.value[side].includes(rowIndex)
-
-  expandedMobileCards.value = {
-    ...expandedMobileCards.value,
-    [side]: isExpanded
-      ? expandedMobileCards.value[side].filter(index => index !== rowIndex)
-      : [...expandedMobileCards.value[side], rowIndex],
-    [oppositeSide]: expandedMobileCards.value[oppositeSide].filter(index => index !== rowIndex),
-  }
-}
-
-function isMobileCardExpanded(rowIndex: number, side: 'left' | 'right') {
-  return expandedMobileCards.value[side].includes(rowIndex)
-}
-
-function handleLogoLoad(event: Event) {
-  const image = event.currentTarget as HTMLImageElement
-  image.dataset.wide = String(image.naturalWidth / Math.max(image.naturalHeight, 1) > 1.8)
-}
-
-function isRedirectGuide(guide: PortalGuide) {
-  return guide.status === 'REDIRECT' && Boolean(guide.mainUrl)
-}
-
-function guideLinkComponent(guide: PortalGuide) {
-  return isRedirectGuide(guide) ? 'a' : RouterLink
-}
-
-function guideLinkProps(guide: PortalGuide) {
-  return isRedirectGuide(guide)
-    ? { href: guide.mainUrl }
-    : { to: `/guide/${guide.slug}` }
-}
-
-function handleWheel(event: WheelEvent) {
-  if (Math.abs(event.deltaY) < 8) return
-  event.deltaY > 0 ? goNext() : goPrevious()
-}
-
-function handleKeydown(event: KeyboardEvent) {
-  const nextKeys = ['ArrowDown', 'ArrowRight', 'PageDown', 's', 'S', 'd', 'D']
-  const previousKeys = ['ArrowUp', 'ArrowLeft', 'PageUp', 'w', 'W', 'a', 'A']
-  if (nextKeys.includes(event.key)) {
-    event.preventDefault()
-    goNext()
-  } else if (previousKeys.includes(event.key)) {
-    event.preventDefault()
-    goPrevious()
-  }
-}
-
-// The map is drawn on canvas so the animation does not rerender the Vue tree.
-let animationFrame = 0
-let canvasWidth = 0
-let canvasHeight = 0
-let devicePixelRatio = 1
-let reduceMotion = false
-
-type IllustrationPoint = {
-  x: number
-  y: number
-}
-
-const TRIANGLE_EDGE_LINE_COUNT = 13
-const TRIANGLE_CURVE_SEGMENTS = 80
-const OCEAN_LINE_COUNT = 15
-
-function seededUnit(seed: number) {
-  const value = Math.sin(seed * 91.733 + 17.137) * 43758.5453
-  return value - Math.floor(value)
-}
-
-function clampUnit(value: number) {
-  return Math.max(0, Math.min(1, value))
-}
-
-function drawTriangleFlow(
-  context: CanvasRenderingContext2D,
-  nodes: [IllustrationPoint, IllustrationPoint, IllustrationPoint],
-  motion: number,
-  opacityScale: number,
-  seedOffset: number,
-  lineColor: string,
-  biasTowardBase = false,
-) {
-  for (let edgeIndex = 0; edgeIndex < nodes.length; edgeIndex += 1) {
-    const start = nodes[edgeIndex]!
-    const end = nodes[(edgeIndex + 1) % nodes.length]!
-    const inwardNode = nodes[(edgeIndex + 2) % nodes.length]!
-    const isBaseEdge = biasTowardBase && edgeIndex === 1
-    const isSideEdge = biasTowardBase && edgeIndex !== 1
-
-    for (let lineIndex = 0; lineIndex < TRIANGLE_EDGE_LINE_COUNT; lineIndex += 1) {
-      const seed = seedOffset + edgeIndex * 17 + lineIndex * 3.71
-      const phase = seededUnit(seed) * Math.PI * 2
-      const speed = 0.42 + seededUnit(seed + 1) * 0.46
-      const tangentScale = isBaseEdge ? 1.12 : isSideEdge ? 0.68 : 1
-      const tangentDrift = (seededUnit(seed + 2) - 0.5) * 0.055 * tangentScale
-      const lobeCapacity = 1 + Math.floor(seededUnit(seed + 3) * 3)
-      let strongestDepthProbability = 0
-
-      context.beginPath()
-      for (let segment = 0; segment <= TRIANGLE_CURVE_SEGMENTS; segment += 1) {
-        const progress = segment / TRIANGLE_CURVE_SEGMENTS
-        let inwardPowerSum = 0
-
-        for (let lobeIndex = 0; lobeIndex < lobeCapacity; lobeIndex += 1) {
-          const lobeSeed = seed + 9.7 + lobeIndex * 5.13
-          const centerSpacing = (lobeIndex + 1) / (lobeCapacity + 1)
-          const center = clampUnit(centerSpacing + (seededUnit(lobeSeed) - 0.5) * 0.07)
-          const widthBase = lobeCapacity === 1 ? 0.155 : lobeCapacity === 2 ? 0.115 : 0.09
-          const width = widthBase + seededUnit(lobeSeed + 1) * 0.035
-          const lobePhase = phase + seededUnit(lobeSeed + 2) * Math.PI * 2
-          const lobeTide =
-            Math.sin(motion * (speed * (0.72 + lobeIndex * 0.16)) + lobePhase) * 0.57
-            + Math.sin(motion * (speed * 0.37) - lobePhase * 1.31) * 0.3
-            + Math.cos(motion * (speed * 1.43) + lobePhase * 0.41) * 0.13
-          const probabilityShift = isBaseEdge ? 0.14 : isSideEdge ? -0.16 : 0
-          const depthProbability = clampUnit(0.5 + lobeTide * 0.5 + probabilityShift)
-          const depthExponent = isBaseEdge ? 2.4 : isSideEdge ? 3.8 : 3.05
-          const maximumDepth = isBaseEdge ? 0.84 : isSideEdge ? 0.46 : 0.64
-          const lobeDepth = Math.pow(depthProbability, depthExponent) * maximumDepth
-          const distance = (progress - center) / width
-          const bell = Math.exp(-0.5 * distance * distance)
-          const localRipple = 1 + Math.sin(progress * Math.PI * 4 + motion * speed + lobePhase) * 0.025
-          const lobeAmount = lobeDepth * bell * localRipple
-          inwardPowerSum += Math.pow(lobeAmount, 4)
-          strongestDepthProbability = Math.max(strongestDepthProbability, depthProbability)
-        }
-
-        let inwardAmount = Math.pow(inwardPowerSum, 0.25)
-        if (segment === 0 || segment === TRIANGLE_CURVE_SEGMENTS) inwardAmount = 0
-        const endpointEnvelope = Math.sin(Math.PI * progress)
-        const handDrawnInward =
-          (
-            Math.sin(progress * Math.PI * (5 + seededUnit(seed + 21) * 3) + phase * 1.7)
-            + Math.sin(progress * Math.PI * (11 + seededUnit(seed + 22) * 4) - phase * 0.8) * 0.42
-          )
-          * endpointEnvelope
-          * (0.007 + seededUnit(seed + 23) * 0.005)
-        inwardAmount = clampUnit(inwardAmount + handDrawnInward)
-        const handDrawnTangent =
-          Math.sin(progress * Math.PI * (7 + seededUnit(seed + 24) * 4) + phase * 2.1)
-          * endpointEnvelope
-          * 0.0032
-        const alongEdge = clampUnit(
-          progress
-          + tangentDrift
-            * Math.sin(Math.PI * progress)
-            * Math.sin(motion * speed * 0.57 + phase + progress * Math.PI * 2)
-          + handDrawnTangent,
-        )
-        const edgeX = start.x + (end.x - start.x) * alongEdge
-        const edgeY = start.y + (end.y - start.y) * alongEdge
-        const x = edgeX + (inwardNode.x - edgeX) * inwardAmount
-        const y = edgeY + (inwardNode.y - edgeY) * inwardAmount
-
-        if (segment === 0) context.moveTo(x, y)
-        else context.lineTo(x, y)
-      }
-
-      const edgeWeight = 1 - strongestDepthProbability
-      context.strokeStyle = `rgba(${lineColor}, ${(0.2 + edgeWeight * 0.17) * opacityScale})`
-      context.lineWidth =
-        (1.42 + seededUnit(seed + 4) * 0.68 + edgeWeight * 0.28)
-        * (0.82 + opacityScale * 0.18)
-      context.stroke()
-    }
-  }
-}
-
-function drawOcean(
-  context: CanvasRenderingContext2D,
-  width: number,
-  seaY: number,
-  motion: number,
-  compact: boolean,
-  lineColor: string,
-) {
-  const bandHeight = compact ? 8 : 10
-  const amplitudeScale = compact ? 0.78 : 1
-
-  for (let layer = 0; layer < OCEAN_LINE_COUNT; layer += 1) {
-    const seed = 311 + layer * 7.19
-    const depth = layer / (OCEAN_LINE_COUNT - 1)
-    const phase = seededUnit(seed) * Math.PI * 2
-    const direction = seededUnit(seed + 1) > 0.5 ? 1 : -1
-    const speed = 2 + seededUnit(seed + 2) * 0.72
-    const laneJitter = (seededUnit(seed + 3) - 0.5) * (compact ? 2 : 3)
-    const laneY = seaY + (depth - 0.5) * bandHeight + laneJitter
-    const longFrequency = 0.0052 + seededUnit(seed + 4) * 0.0043
-    const middleFrequency = 0.011 + seededUnit(seed + 5) * 0.006
-    const fineFrequency = 0.021 + seededUnit(seed + 6) * 0.008
-    const longAmplitude = (13 + seededUnit(seed + 7) * 9) * amplitudeScale
-    const middleAmplitude = (1.2 + seededUnit(seed + 8) * 1.3) * amplitudeScale
-    const fineAmplitude = (0.25 + seededUnit(seed + 9) * 0.3) * amplitudeScale
-    const crestCenter = width * (0.12 + seededUnit(seed + 10) * 0.76)
-    const crestWidth = width * (0.1 + seededUnit(seed + 11) * 0.15)
-    const crestAmplitude = (1 + seededUnit(seed + 12) * 1.2) * amplitudeScale
-    const isPrimaryRidge = layer === 5 || layer === 8
-
-    context.beginPath()
-    for (let x = -36; x <= width + 36; x += compact ? 9 : 12) {
-      const travel = motion * speed * direction
-      const longWave = Math.sin(x * longFrequency + travel + phase) * longAmplitude
-      const middleWave =
-        Math.sin(x * middleFrequency - travel * 0.61 + phase * 1.73) * middleAmplitude
-      const fineWave =
-        Math.sin(x * fineFrequency + travel * 1.31 - phase * 0.47) * fineAmplitude
-      const crestDistance = (x - crestCenter) / crestWidth
-      const crestEnvelope = Math.exp(-0.5 * crestDistance * crestDistance)
-      const localCrest =
-        Math.sin(x * (middleFrequency * 0.72) + travel * 0.83 + phase * 0.29)
-        * crestAmplitude
-        * crestEnvelope
-      const handDrawnWave =
-        (
-          Math.sin(x * (0.024 + seededUnit(seed + 15) * 0.012) + phase * 2.3 + travel * 0.18)
-          + Math.sin(x * (0.052 + seededUnit(seed + 16) * 0.016) - phase * 1.4) * 0.42
-        )
-        * (1.45 + seededUnit(seed + 17) * 1.35)
-        * amplitudeScale
-      const pointY = laneY + longWave + middleWave + fineWave + localCrest + handDrawnWave
-
-      if (x === -36) context.moveTo(x, pointY)
-      else context.lineTo(x, pointY)
-    }
-
-    const depthFade = 1 - depth * 0.38
-    const opacity = isPrimaryRidge
-      ? 0.6 * depthFade
-      : (0.22 + seededUnit(seed + 13) * 0.18) * depthFade
-    context.strokeStyle = `rgba(${lineColor}, ${opacity})`
-    context.lineWidth = isPrimaryRidge
-      ? 2.15 + seededUnit(seed + 14) * 0.72
-      : 0.9 + seededUnit(seed + 14) * 0.95
-    context.stroke()
-  }
-}
-
-function drawFourPointStar(
-  context: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  outerRadius: number,
-  innerRadius: number,
-  rotation: number,
-  alpha: number,
-  twinkle: number,
-) {
-  const gold = '235, 190, 76'
-  context.save()
-  context.translate(x, y)
-  context.rotate(rotation)
-  context.beginPath()
-  for (let point = 0; point < 8; point += 1) {
-    const angle = -Math.PI * 0.5 + (point * Math.PI) / 4
-    const radius = point % 2 === 0 ? outerRadius : innerRadius
-    const pointX = Math.cos(angle) * radius
-    const pointY = Math.sin(angle) * radius
-    if (point === 0) context.moveTo(pointX, pointY)
-    else context.lineTo(pointX, pointY)
-  }
-  context.closePath()
-  context.fillStyle = `rgba(${gold}, ${Math.min(1, alpha * twinkle)})`
-  context.shadowColor = `rgba(${gold}, ${Math.min(0.9, alpha * 0.72 * twinkle)})`
-  context.shadowBlur = 2.5 + outerRadius * (twinkle - 0.45)
-  context.fill()
-  context.restore()
-}
-
-function drawStarTrailArc(
-  context: CanvasRenderingContext2D,
-  centerX: number,
-  centerY: number,
-  radiusX: number,
-  radiusY: number,
-  startAngle: number,
-  endAngle: number,
-  motion: number,
-  phase: number,
-  speed: number,
-  opacity: number,
-  compact: boolean,
-  seed: number,
-  isReflection = false,
-) {
-  const pointAt = (progress: number): IllustrationPoint => {
-    const angle = startAngle + (endAngle - startAngle) * progress
-    const edgeWeight = Math.sin(Math.PI * progress)
-    const wobble = Math.sin(angle * 3.2 + phase) * (compact ? 0.8 : 1.6) * edgeWeight
-    return {
-      x: centerX + Math.cos(angle) * (radiusX + wobble),
-      y: centerY + Math.sin(angle) * (radiusY + wobble * 0.55),
-    }
-  }
-
-  const starProgress = ((motion * speed + seededUnit(seed) * 1.7) % 1 + 1) % 1
-  const twinkle = isReflection
-    ? 0.62 + (0.38 * (0.5 + 0.5 * Math.sin(motion * (7.5 + speed * 2.4) + phase + seed)))
-    : 0.9 + (0.1 * Math.sin(motion * 1.4 + phase))
-  for (let tail = 4; tail >= 1; tail -= 1) {
-    const tailProgress = Math.max(0, starProgress - tail * 0.028)
-    const tailPoint = pointAt(tailProgress)
-    drawFourPointStar(
-      context,
-      tailPoint.x,
-      tailPoint.y,
-      compact ? 0.62 : 0.82,
-      compact ? 0.11 : 0.15,
-      phase + tail * 0.4,
-      opacity * (0.5 - tail / 14),
-      isReflection ? twinkle * (0.72 + tail / 18) : 0.74,
-    )
-  }
-
-  const star = pointAt(starProgress)
-  const sparkleSize = compact ? 2.7 : 3.8
-  drawFourPointStar(
-    context,
-    star.x,
-    star.y,
-    sparkleSize * (isReflection ? 1.08 : 1),
-    sparkleSize * 0.22,
-    phase + motion * speed * 0.4,
-    Math.min(0.98, opacity * (isReflection ? 4.2 : 3.4)),
-    twinkle,
-  )
-}
-
-function drawStarTrails(
-  context: CanvasRenderingContext2D,
-  width: number,
-  mountainWidth: number,
-  mountainTop: number,
-  seaY: number,
-  reflectionApex: number,
-  motion: number,
-  compact: boolean,
-) {
-  const mountainHeight = Math.max(1, seaY - mountainTop)
-  const reflectionHeight = Math.max(1, reflectionApex - seaY)
-  const laneCount = compact ? 2 : 3
-
-  for (let lane = 0; lane < laneCount; lane += 1) {
-    const laneRatio = lane / Math.max(1, laneCount - 1)
-    drawStarTrailArc(
-      context,
-      width * 0.5,
-      seaY,
-      Math.min(width * 0.46, mountainWidth * (0.64 + laneRatio * 0.12)),
-      mountainHeight * (0.78 + laneRatio * 0.05),
-      Math.PI,
-      Math.PI * 2,
-      motion,
-      1.3 + lane * 2.7,
-      0.26 + lane * 0.08,
-      0.22 - lane * 0.025,
-      compact,
-      901 + lane,
-    )
-
-    drawStarTrailArc(
-      context,
-      width * 0.5,
-      seaY,
-      Math.min(width * 0.46, mountainWidth * (0.66 + laneRatio * 0.1)),
-      reflectionHeight * (0.74 + laneRatio * 0.05),
-      0,
-      Math.PI,
-      motion * 0.82 + 1.7,
-      7.1 + lane * 3.1,
-      0.2 + lane * 0.07,
-      0.16 - lane * 0.018,
-      compact,
-      931 + lane,
-      true,
-    )
-  }
-}
-
-function resizeCanvas() {
-  const root = pageRoot.value
-  const canvas = canvasRef.value
-  if (!root || !canvas) return
-  const bounds = root.getBoundingClientRect()
-  canvasWidth = bounds.width
-  canvasHeight = bounds.height
-  devicePixelRatio = Math.min(window.devicePixelRatio || 1, 2)
-  canvas.width = Math.floor(canvasWidth * devicePixelRatio)
-  canvas.height = Math.floor(canvasHeight * devicePixelRatio)
-  canvas.style.width = `${canvasWidth}px`
-  canvas.style.height = `${canvasHeight}px`
-}
-
-function drawIllustration(time: number) {
-  const canvas = canvasRef.value
-  if (!canvas || !canvasWidth || !canvasHeight) return
-  const context = canvas.getContext('2d')
-  if (!context) return
-
-  context.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0)
-  context.clearRect(0, 0, canvasWidth, canvasHeight)
-  context.lineCap = 'round'
-  context.lineJoin = 'round'
-
-  const motion = reduceMotion ? 0 : time * 0.00042
-  const lineColor = isDark.value ? '238, 245, 240' : '31, 42, 41'
-  const centerX = canvasWidth * 0.5
-  const seaY = canvasHeight * (canvasWidth < 680 ? 0.69 : 0.64)
-  const mountainWidth = Math.min(canvasWidth * (canvasWidth < 680 ? 0.62 : 0.34), 520)
-  const mountainTop = canvasHeight * 0.13
-  const reflectionApex = Math.min(canvasHeight - 18, seaY + (seaY - mountainTop))
-  const triangleLeft = centerX - mountainWidth / 2
-  const triangleRight = centerX + mountainWidth / 2
-  const mountainNodes: [IllustrationPoint, IllustrationPoint, IllustrationPoint] = [
-    { x: centerX, y: mountainTop },
-    { x: triangleLeft, y: seaY },
-    { x: triangleRight, y: seaY },
-  ]
-  const reflectionNodes: [IllustrationPoint, IllustrationPoint, IllustrationPoint] = [
-    { x: triangleLeft, y: seaY },
-    { x: centerX, y: reflectionApex },
-    { x: triangleRight, y: seaY },
-  ]
-
-  drawOcean(context, canvasWidth, seaY, motion, canvasWidth < 680, lineColor)
-
-  drawTriangleFlow(context, mountainNodes, motion, 1, 11, lineColor, true)
-  drawTriangleFlow(context, reflectionNodes, motion * 0.82 + 1.7, 0.48, 73, lineColor)
-  drawStarTrails(
-    context,
-    canvasWidth,
-    mountainWidth,
-    mountainTop,
-    seaY,
-    reflectionApex,
-    motion,
-    canvasWidth < 680,
-  )
-
-  for (let particle = 0; particle < 36; particle += 1) {
-    const x = (particle * 113 + Math.sin(motion * 0.6 + particle) * 18) % canvasWidth
-    const y = (particle * 47 + Math.cos(motion * 0.4 + particle) * 14) % (seaY - 20)
-    context.beginPath()
-    context.arc(x, y, particle % 7 === 0 ? 1.35 : 0.7, 0, Math.PI * 2)
-    context.fillStyle = `rgba(${lineColor}, ${0.18 + (particle % 4) * 0.05})`
-    context.fill()
-  }
-}
-
-function animateIllustration(time: number) {
-  drawIllustration(time)
-  if (!reduceMotion) animationFrame = window.requestAnimationFrame(animateIllustration)
-}
-
-watch(pageCount, (count) => {
-  if (activePage.value > count - 1) {
-    activePage.value = Math.max(0, count - 1)
-    flagPage.value = activePage.value + 1
+    status.value = '暂时无法载入导航'
   }
 })
-
-watch(isDark, () => {
-  if (reduceMotion) drawIllustration(performance.now())
-})
-
-onMounted(() => {
-  loadGuides()
-  if (pageRoot.value) {
-    resizeObserver = new ResizeObserver(() => {
-      viewportWidth.value = pageRoot.value?.clientWidth ?? window.innerWidth
-      viewportHeight.value = pageRoot.value?.clientHeight ?? window.innerHeight
-      resizeCanvas()
-    })
-    resizeObserver.observe(pageRoot.value)
-  }
-  viewportWidth.value = pageRoot.value?.clientWidth ?? window.innerWidth
-  viewportHeight.value = pageRoot.value?.clientHeight ?? window.innerHeight
-  pageRoot.value?.focus({ preventScroll: true })
-  resizeCanvas()
-  reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  animateIllustration(performance.now())
-})
-
 onUnmounted(() => {
-  window.cancelAnimationFrame(animationFrame)
-  resizeObserver?.disconnect()
-  if (transitionTimer) window.clearTimeout(transitionTimer)
-  if (flagTimer) window.clearTimeout(flagTimer)
-  if (boatExitTimer) window.clearTimeout(boatExitTimer)
-  if (boatEnterTimer) window.clearTimeout(boatEnterTimer)
-  if (boatFinishTimer) window.clearTimeout(boatFinishTimer)
+  lastGuide = visible.value[0]?.slug ?? lastGuide
+  smallScreen.removeEventListener('change', resize)
+  window.removeEventListener('keydown', keydown)
+  window.removeEventListener('blur', clearHover)
 })
 </script>
 
 <template>
   <section
-    ref="pageRoot"
-    class="nobeta-home"
-    :class="{ 'is-transitioning': isTransitioning }"
-    tabindex="0"
-    aria-label="Nobeta 个人门户"
-    @wheel.prevent="handleWheel"
-    @keydown="handleKeydown"
-    @touchstart.passive="handleTouchStart"
-    @touchend.passive="handleTouchEnd"
+    id="homePage" aria-label="彼岸树" :data-eclipse="eclipse"
+    @wheel.passive="wheel" @touchstart.passive="touchStart" @touchend.passive="touchEnd"
+    @touchcancel="cancelTouch" @click.capture="guardTap"
   >
-    <canvas ref="canvasRef" class="map-illustration" aria-hidden="true"></canvas>
-    <div class="paper-noise" aria-hidden="true"></div>
-
-    <div class="portal-stage">
-      <div class="guide-layout" aria-label="Nobeta 导航">
-        <div class="guide-column guide-column-left">
-          <Transition name="page-left" mode="out-in">
-            <div :key="activePage" class="guide-page">
-              <article
-                v-for="(guide, rowIndex) in leftItems"
-                :key="guide.slug"
-                class="guide-card guide-card-left"
-                :class="{ 'is-expanded': isMobileCardExpanded(rowIndex, 'left') }"
-                :style="cardWidthStyle(guide)"
-              >
-                <button
-                  type="button"
-                  class="guide-mobile-trigger"
-                  :aria-expanded="isMobileCardExpanded(rowIndex, 'left')"
-                  :aria-label="`${isMobileCardExpanded(rowIndex, 'left') ? '收起' : '展开'} ${guide.title}`"
-                  @click.stop="toggleMobileCard(rowIndex, 'left')"
-                >
-                  <img v-if="guide.logoUrl" :src="guide.logoUrl" alt="" @load="handleLogoLoad" />
-                  <Compass v-else :size="25" :stroke-width="1.2" />
-                </button>
-                <component :is="guideLinkComponent(guide)" v-bind="guideLinkProps(guide)" class="guide-card-link">
-                  <span class="guide-icon" aria-hidden="true">
-                    <img v-if="guide.logoUrl" :src="guide.logoUrl" alt="" @load="handleLogoLoad" />
-                    <Compass v-else :size="25" :stroke-width="1.2" />
-                  </span>
-                  <span class="guide-copy">
-                    <span class="guide-heading">
-                      <span class="guide-title">{{ guide.title }}</span>
-                      <span v-if="guide.subtitle" class="guide-subtitle">{{ guide.subtitle }}</span>
-                    </span>
-                    <span class="guide-description">{{ guide.description }}</span>
-                  </span>
-                  <ArrowUpRight class="guide-arrow" :size="19" :stroke-width="1.2" aria-hidden="true" />
-                </component>
-              </article>
-            </div>
-          </Transition>
+    <TreeLandscape @phase="eclipse = $event" />
+    <svg id="orbit" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
+      <defs><linearGradient id="thread"><stop stop-color="#d7c7a2" stop-opacity=".45"/><stop offset=".27" stop-color="#f7d99d"/><stop offset=".435" stop-color="#ffeac6"/><stop offset=".5" stop-color="#ffeac6" stop-opacity="0"/><stop offset=".565" stop-color="#ffeac6"/><stop offset=".73" stop-color="#f7d99d"/><stop offset="1" stop-color="#d7c7a2" stop-opacity=".45"/></linearGradient></defs>
+      <path id="bow" d="M0 599Q500 828 1000 599"/>
+      <path id="ray" pathLength="1000" d="M0 599Q500 828 1000 599"/>
+    </svg>
+    <nav id="constellation" aria-label="星环导航">
+      <Transition :name="direction">
+        <div :key="page.start" class="row-of-stars">
+          <component
+            v-for="({ guide, target }, i) in nodes" :key="guide.slug"
+            :is="'href' in target ? 'a' : RouterLink" v-bind="target"
+            class="orbitNode" :class="{ 'is-hovered': hovered === guide.slug }"
+            :style="nodeStyle(visible.length, i)" :title="guide.title"
+            @pointerenter="hover($event, guide)" @pointermove="hover($event, guide)"
+            @pointerdown="onPointerDown" @pointerleave="clearHover" @pointercancel="clearHover"
+          >
+            <span class="orbHalo" aria-hidden="true"></span>
+            <span class="orbIcon">
+              <GuideIcon :guide="guide" />
+              <img v-if="cover && galleryPreview(guide)" :src="cover" class="orbPeek" alt="" @error="cover = ''" />
+            </span>
+            <span class="orbPin" aria-hidden="true"><i></i></span>
+            <span class="orbName">{{ guide.title }}</span>
+          </component>
         </div>
-
-        <div class="guide-column guide-column-right">
-          <Transition name="page-right" mode="out-in">
-            <div :key="activePage" class="guide-page">
-              <article
-                v-for="(guide, rowIndex) in rightItems"
-                :key="guide.slug"
-                class="guide-card guide-card-right"
-                :class="{ 'is-expanded': isMobileCardExpanded(rowIndex, 'right') }"
-                :style="cardWidthStyle(guide)"
-              >
-                <button
-                  type="button"
-                  class="guide-mobile-trigger"
-                  :aria-expanded="isMobileCardExpanded(rowIndex, 'right')"
-                  :aria-label="`${isMobileCardExpanded(rowIndex, 'right') ? '收起' : '展开'} ${guide.title}`"
-                  @click.stop="toggleMobileCard(rowIndex, 'right')"
-                >
-                  <img v-if="guide.logoUrl" :src="guide.logoUrl" alt="" @load="handleLogoLoad" />
-                  <Compass v-else :size="25" :stroke-width="1.2" />
-                </button>
-                <component :is="guideLinkComponent(guide)" v-bind="guideLinkProps(guide)" class="guide-card-link">
-                  <span class="guide-icon" aria-hidden="true">
-                    <img v-if="guide.logoUrl" :src="guide.logoUrl" alt="" @load="handleLogoLoad" />
-                    <Compass v-else :size="25" :stroke-width="1.2" />
-                  </span>
-                  <span class="guide-copy">
-                    <span class="guide-heading">
-                      <span class="guide-title">{{ guide.title }}</span>
-                      <span v-if="guide.subtitle" class="guide-subtitle">{{ guide.subtitle }}</span>
-                    </span>
-                    <span class="guide-description">{{ guide.description }}</span>
-                  </span>
-                  <ArrowUpRight class="guide-arrow" :size="19" :stroke-width="1.2" aria-hidden="true" />
-                </component>
-              </article>
-            </div>
-          </Transition>
-        </div>
+      </Transition>
+    </nav>
+    <p v-if="status" class="empty" role="status">{{ status }}</p>
+    <div v-if="page.count > 1" id="tide">
+      <div id="orbitControls">
+        <button @click="select(page.current - 1)" id="prevPage" aria-label="上一页" title="上一页"><svg viewBox="0 0 60 24" width="56" height="24" fill="none" aria-hidden="true"><path stroke="currentColor" stroke-width="1.2" d="M13 4 4 12l9 8M4 12h49M21 8l-4 4 4 4 4-4Z"/><path fill="currentColor" d="M2 12 9 9 7 12 9 15ZM49 12l4-2 5 2-5 2Z"/></svg></button>
+        <span id="pageRead" aria-live="polite" aria-atomic="true">
+          <strong>{{ String(page.current + 1).padStart(2, '0') }}</strong> / {{ String(page.count).padStart(2, '0') }}
+        </span>
+        <button @click="select(page.current + 1)" id="nextPage" aria-label="下一页" title="下一页"><svg viewBox="0 0 60 24" width="56" height="24" fill="none" aria-hidden="true"><path stroke="currentColor" stroke-width="1.2" d="M47 4l9 8-9 8M7 12h49M39 8l-4 4 4 4 4-4Z"/><path fill="currentColor" d="M58 12l-7-3 2 3-2 3ZM11 12l-4-2-5 2 5 2Z"/></svg></button>
       </div>
-
-      <div class="boat-track">
-        <button type="button" class="boat" :class="`is-${boatWrapPhase}`" :style="boatStyle" :disabled="isTransitioning" aria-label="下一页" @click="goNext">
-          <div class="boat-drawing">
-            <svg class="boat-svg" viewBox="0 0 240 126" fill="none" aria-hidden="true">
-              <g class="boat-hull">
-                <path class="boat-line boat-line-strong" d="M12 69 L120 78 L228 69 L195 112 Q120 116 45 112 Z" />
-                <path class="boat-line" d="M12 69 L45 112 L120 78 L195 112 L228 69" />
-                <path class="boat-line-soft" d="M45 112 Q120 93 195 112" />
-              </g>
-              <g class="boat-upper-layer">
-                <path class="boat-line boat-line-strong" d="M12 69 L96 65 M144 65 L228 69" />
-                <path class="boat-line" d="M12 69 L120 78 L228 69" />
-                <path class="boat-line-soft" d="M28 68 L86 68 M154 68 L212 68" />
-              </g>
-              <g class="boat-fold">
-                <path class="boat-line boat-line-strong" d="M120 40 L96 76" />
-                <path class="boat-line boat-line-strong" d="M120 40 L120 78" />
-                <path class="boat-line boat-line-strong" d="M120 40 L144 76" />
-              </g>
-              <g class="boat-flag" aria-hidden="true">
-                <path class="boat-flag-line boat-flag-mast" d="M84 69 L90 -41" />
-                <g class="boat-flag-face">
-                  <path class="boat-flag-line" d="M91 -60 Q126 -49 156 -26 L90 -5 Z" />
-                  <path class="boat-flag-line-soft" d="M95 -54 Q126 -43 153 -26" />
-                  <text class="boat-flag-label" x="108" y="-22" text-anchor="middle">{{ currentPageLabel }}</text>
-                </g>
-              </g>
-            </svg>
-          </div>
-        </button>
-      </div>
-
-      <nav class="page-indicator" aria-label="分页导航">
-        <button type="button" class="page-direction page-direction-next" :disabled="isTransitioning" aria-label="下一页" @click="goNext">
-          <ArrowRight class="page-direction-arrow" :size="23" :stroke-width="1.4" />
-        </button>
-        <div class="page-dots">
-          <button
-            v-for="page in pageCount"
-            :key="page"
-            type="button"
-            class="page-dot"
-            :class="{ 'is-active': page === activePage + 1 }"
-            :aria-label="`前往第 ${page} 页`"
-            :aria-current="page === activePage + 1 ? 'page' : undefined"
-            :disabled="isTransitioning"
-            @click="goToPage(page - 1)"
-          ></button>
-        </div>
-        <button type="button" class="page-direction page-direction-previous" :disabled="isTransitioning" aria-label="上一页" @click="goPrevious">
-          <ArrowLeft class="page-direction-arrow" :size="23" :stroke-width="1.4" />
-        </button>
+      <nav id="pageJumps" ref="jumps" aria-label="选择星环页码" @touchstart.stop @wheel.stop>
+        <button
+          v-for="n in page.count" :key="n" :aria-label="'第 ' + n + ' 页'"
+          :aria-current="n === page.current + 1 ? 'page' : undefined" @click="select(n - 1)"
+        ></button>
       </nav>
     </div>
   </section>
 </template>
 
 <style scoped>
-.nobeta-home {
-  --ink: var(--portal-ink);
-  --ink-soft: var(--portal-ink-soft);
-  --ink-faint: var(--portal-ink-faint);
-  --aqua: var(--portal-accent);
-  --surface: var(--portal-surface);
-  --surface-soft: var(--portal-surface-soft);
-  --surface-border: var(--portal-border);
-  --surface-border-soft: var(--portal-border-soft);
-  --accent-wash: var(--portal-accent-wash);
-  --flag-ink: var(--portal-flag-ink);
-  --dot: var(--portal-dot);
-  --noise-opacity: var(--portal-noise-opacity);
-  --noise-blend: var(--portal-noise-blend);
+#homePage {
   position: relative;
-  min-height: 100dvh;
-  overflow: hidden;
   isolation: isolate;
-  color: var(--ink);
-  background: var(--portal-home-background);
-  outline: none;
-  transition: color 350ms ease, background 350ms ease;
+  height: 100vh;
+  height: 100svh;
+  min-height: 540px;
+  overflow: hidden;
+  --glow: #ffca6b62;
 }
-
-.map-illustration,
-.paper-noise { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.map-illustration { z-index: -2; }
-.paper-noise { z-index: -1; opacity: var(--noise-opacity); mix-blend-mode: var(--noise-blend); background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.18'/%3E%3C/svg%3E"); }
-
-.portal-stage { position: relative; min-height: 100dvh; padding: 4.75rem 0 1rem; }
-.guide-layout { position: absolute; z-index: 2; top: clamp(7.4rem, 16vh, 9.2rem); right: 0; left: 0; display: grid; grid-template-columns: 1fr 1fr; gap: clamp(8rem, 23vw, 24rem); pointer-events: none; }
-.guide-column { min-width: 0; margin-top: -.3rem; padding-top: .3rem; overflow: hidden; pointer-events: none; }
-.guide-column-left { justify-items: start; }
-.guide-column-right { justify-items: end; }
-.guide-page { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: clamp(1rem, 2.2vh, 1.5rem); width: 100%; pointer-events: none; }
-.guide-column-right .guide-page { justify-items: end; }
-.guide-card { --card-lift: 0rem; position: relative; width: var(--card-width); min-height: 5.35rem; color: var(--ink); border: 1px solid color-mix(in srgb, var(--surface-border) 88%, transparent); background: linear-gradient(105deg, var(--surface-soft), transparent 42%), var(--surface); box-shadow: 0 .45rem 1.35rem color-mix(in srgb, var(--ink) 7%, transparent); overflow: hidden; pointer-events: auto; transform: translateY(var(--card-lift)); transition: width 480ms cubic-bezier(.19,1,.22,1), transform 480ms cubic-bezier(.19,1,.22,1), color 350ms ease, background 350ms ease, border-color 350ms ease, box-shadow 350ms ease; }
-.guide-card-left { border-left: 0; border-radius: 0 .25rem .58rem 0; }
-.guide-card-right { border-right: 0; border-radius: .58rem 0 0 .25rem; }
-.guide-card:hover, .guide-card:focus-within { --card-lift: -.16rem; background: linear-gradient(105deg, var(--accent-wash), transparent 58%), var(--surface); border-color: var(--aqua); box-shadow: 0 .72rem 1.65rem color-mix(in srgb, var(--ink) 12%, transparent); }
-.guide-card-link { position: relative; display: grid; grid-template-columns: 5.35rem minmax(0, 1fr) auto; align-items: center; gap: .7rem; min-height: 5.35rem; padding: .18rem .38rem .18rem .18rem; color: inherit; text-decoration: none; }
-.guide-card-right .guide-card-link { padding-right: .18rem; padding-left: .62rem; }
-.guide-icon { position: relative; display: grid; place-items: center; align-self: stretch; width: 5.35rem; min-height: 4.99rem; color: var(--ink); background: transparent; overflow: hidden; }
-.guide-icon img, .guide-mobile-trigger img { width: 90%; height: 90%; object-fit: contain; filter: contrast(1.03); transition: transform 420ms cubic-bezier(.19,1,.22,1), filter 320ms ease; }
-.guide-icon img[data-wide='true'], .guide-mobile-trigger img[data-wide='true'] { object-fit: cover; }
-.guide-card:hover .guide-icon img, .guide-card:focus-within .guide-icon img { transform: scale(1.045) rotate(-.35deg); filter: contrast(1.08); }
-.guide-copy { min-width: 0; display: grid; gap: .3rem; }
-.guide-heading { display: flex; align-items: baseline; gap: .52rem; min-width: 0; white-space: nowrap; }
-.guide-title { overflow: hidden; font-family: var(--font-serif); font-size: clamp(1.05rem, 1.3vw, 1.24rem); font-weight: 500; line-height: 1.08; letter-spacing: .015em; text-overflow: ellipsis; white-space: nowrap; }
-.guide-subtitle { flex: 0 1 auto; overflow: hidden; color: var(--ink-soft); font-size: .76rem; line-height: 1.2; letter-spacing: .09em; text-overflow: ellipsis; white-space: nowrap; }
-.guide-description { overflow: hidden; color: var(--ink-soft); font-size: .67rem; line-height: 1.25; letter-spacing: .055em; text-overflow: ellipsis; white-space: nowrap; }
-.guide-arrow { color: var(--ink-soft); transition: color 260ms ease, transform 260ms ease; }
-.guide-card:hover .guide-arrow, .guide-card:focus-within .guide-arrow { color: var(--aqua); transform: translate(.12rem, -.12rem); }
-.guide-mobile-trigger { display: none; }
-
-.boat-track { position: absolute; z-index: 3; top: 64%; left: 0; width: 100%; height: 0; pointer-events: none; }
-.boat { position: absolute; bottom: -.12rem; width: 9.8rem; height: 5.12rem; padding: 0; color: inherit; border: 0; background: transparent; cursor: pointer; pointer-events: auto; transform: translateX(-50%); transition: left 900ms cubic-bezier(.19,1,.22,1); animation: boat-bob 3.8s ease-in-out infinite; }
-.boat.is-exit { transition: left 390ms cubic-bezier(.58,.04,.92,.45); }
-.boat.is-reset { transition: none; }
-.boat.is-enter { transition: left 620ms cubic-bezier(.12,.72,.2,1); }
-.boat:disabled { cursor: default; }
-.boat:focus-visible { outline: 1px solid var(--aqua); outline-offset: .12rem; }
-.boat-drawing { position: absolute; bottom: 0; left: 50%; width: 9.6rem; height: 5.04rem; overflow: visible; transform-origin: 50% 92%; animation: boat-rock 5.2s ease-in-out infinite; will-change: transform; }
-.boat-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.boat-line, .boat-line-soft, .boat-flag-line, .boat-flag-line-soft { fill: none; stroke: var(--ink); stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-.boat-line { stroke-width: 1.7; }
-.boat-line-strong { stroke-width: 2.2; }
-.boat-line-soft { stroke-width: 1.2; opacity: .58; }
-.boat-flag { color: var(--ink); transform-box: fill-box; transform-origin: 50% 50%; transition: color 350ms ease, transform 320ms cubic-bezier(.19,1,.22,1); }
-.boat-flag-face { transform-box: fill-box; transform-origin: 50% 50%; }
-.boat-flag-line { stroke-width: 1.3; }
-.boat-flag-line-soft { stroke-width: .88; opacity: .58; }
-.boat-flag-label { fill: currentColor; font: 700 30px/1 ui-monospace, SFMono-Regular, Menlo, monospace; }
-.is-transitioning .boat-flag-face { animation: flag-dip 900ms cubic-bezier(.19,1,.22,1); }
-
-.page-indicator { position: absolute; z-index: 4; left: 50%; bottom: 1.15rem; display: flex; align-items: center; gap: .68rem; transform: translateX(-50%); }
-.page-direction { position: relative; display: grid; place-items: center; width: 2.35rem; height: 1.8rem; padding: 0; color: var(--ink); border: 0; background: transparent; cursor: pointer; transition: color 220ms ease, transform 220ms ease, opacity 220ms ease; }
-.page-direction:not(:disabled) .page-direction-arrow { will-change: transform; }
-.page-direction-next:not(:disabled) .page-direction-arrow { animation: page-arrow-next 1.65s cubic-bezier(.45,.05,.55,.95) infinite; }
-.page-direction-previous:not(:disabled) .page-direction-arrow { animation: page-arrow-previous 1.65s cubic-bezier(.45,.05,.55,.95) infinite; }
-.page-direction:hover:not(:disabled), .page-direction:focus-visible { color: var(--aqua); transform: scale(1.12); outline: none; }
-.page-direction:focus-visible { outline: 1px solid var(--aqua); outline-offset: .12rem; }
-.page-direction:disabled { opacity: .3; cursor: default; }
-.page-dots { display: flex; align-items: center; gap: .72rem; min-height: 1rem; }
-.page-dots::before, .page-dots::after { content: ''; width: .52rem; height: 1px; background: var(--ink-faint); transform: rotate(-4deg); }
-.page-dots::after { transform: rotate(4deg); }
-.page-dot { width: .42rem; height: .42rem; padding: 0; border: 0; border-radius: 50%; background: var(--dot); cursor: pointer; transition: background 220ms ease, box-shadow 260ms ease, transform 300ms cubic-bezier(.19,1,.22,1); }
-.page-dot:hover, .page-dot:focus-visible { background: var(--ink); outline: none; }
-.page-dot:focus-visible { box-shadow: 0 0 0 .2rem var(--accent-wash); }
-.page-dot.is-active { background: var(--aqua); box-shadow: 0 0 0 .22rem var(--accent-wash); transform: scale(1.28); }
-.page-dot:disabled { cursor: default; }
-
-.page-left-enter-active, .page-left-leave-active, .page-right-enter-active, .page-right-leave-active { transition: opacity 360ms ease, transform 430ms cubic-bezier(.65,0,.35,1); }
-.page-left-enter-from, .page-left-leave-to { opacity: 0; transform: translateX(-105%); }
-.page-right-enter-from, .page-right-leave-to { opacity: 0; transform: translateX(105%); }
-@keyframes boat-bob { 0%, 100% { transform: translateX(-50%) translateY(.06rem); } 48% { transform: translateX(-50%) translateY(-.48rem); } 76% { transform: translateX(-50%) translateY(-.12rem); } }
-@keyframes boat-rock { 0%, 100% { transform: translateX(calc(-50% - .12rem)) rotate(-2deg) skewX(-.42deg); } 27% { transform: translateX(calc(-50% + .08rem)) rotate(1.05deg) skewX(.25deg); } 58% { transform: translateX(calc(-50% + .14rem)) rotate(2.3deg) skewX(.52deg); } 82% { transform: translateX(calc(-50% - .08rem)) rotate(-1.15deg) skewX(-.28deg); } }
-@keyframes flag-dip { 0%, 26% { transform: translateY(0); } 38%, 48% { transform: translateY(25px); } 76%, 100% { transform: translateY(0); } }
-@keyframes page-arrow-next { 0%, 100% { transform: translateX(-.14rem); } 50% { transform: translateX(.22rem); } }
-@keyframes page-arrow-previous { 0%, 100% { transform: translateX(.14rem); } 50% { transform: translateX(-.22rem); } }
-
-@media (max-width: 680px) {
-  .portal-stage { padding: 4.35rem 0 1rem; }
-  .guide-layout { top: 7.15rem; grid-template-columns: 1fr 1fr; gap: 0; }
-  .guide-column { overflow: visible; }
-  .guide-page { gap: .8rem; }
-  .guide-column-right .guide-page { justify-items: unsafe end; }
-  .guide-card { --card-lift: 0rem; width: 4.65rem; min-height: 4.65rem; transform: none; }
-  .guide-card:hover, .guide-card:focus-within { --card-lift: 0rem; }
-  .guide-card.is-expanded { width: min(82vw, 20rem); z-index: 5; }
-  .guide-card-right.is-expanded { transform: none; }
-  .guide-card-link { grid-template-columns: 1fr auto; gap: .55rem; min-height: 4.65rem; padding: .45rem .85rem .45rem 5.25rem; pointer-events: none; }
-  .guide-card-right .guide-card-link { grid-template-columns: auto 1fr; padding: .45rem 5.25rem .45rem .85rem; }
-  .guide-card-right .guide-copy { grid-column: 2; grid-row: 1; text-align: right; }
-  .guide-card-right .guide-heading { justify-content: flex-end; }
-  .guide-card-right .guide-arrow { grid-column: 1; grid-row: 1; transform: rotate(-90deg); }
-  .guide-card.is-expanded .guide-card-link { pointer-events: auto; }
-  .guide-card .guide-copy, .guide-card .guide-arrow { opacity: 0; transition: opacity 180ms ease 0ms; }
-  .guide-card.is-expanded .guide-copy, .guide-card.is-expanded .guide-arrow { opacity: 1; transition-delay: 180ms; }
-  .guide-icon { display: none; }
-  .guide-mobile-trigger { position: absolute; z-index: 2; top: .18rem; bottom: .18rem; display: grid; place-items: center; width: 4.25rem; padding: .15rem; color: var(--ink); border: 0; background: var(--surface-soft); cursor: pointer; overflow: hidden; }
-  .guide-card-left .guide-mobile-trigger { left: 0; }
-  .guide-card-right .guide-mobile-trigger { right: 0; }
-  .guide-title { font-size: 1rem; }
-  .guide-subtitle { font-size: .61rem; }
-  .guide-description { font-size: .62rem; }
-  .boat-track { top: 69%; }
-  .page-indicator { bottom: .95rem; }
+#homePage[data-eclipse=true] { --gold: #cbeaff; --ivory: #f0f7ff; --glow: #a8d5ff62 }
+#orbit, #constellation, .row-of-stars {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.orbitNode, :deep(.landscape) { touch-action: pan-y pinch-zoom }
+#orbit { fill: none }
+#orbit path { vector-effect: non-scaling-stroke; stroke: url(#thread); stroke-width: 1.12; opacity: .76 }
+#orbit #ray {
+  stroke: #fff9dc;
+  stroke-dasharray: 1.7 52 3.5 442.8;
+  stroke-linecap: round;
+  stroke-width: 1.5;
+  animation: sail 24s linear infinite;
+  filter: drop-shadow(0 0 5px var(--gold));
+}
+#homePage[data-eclipse=true] #bow { stroke: #b1d1ed88 }
+#homePage[data-eclipse=true] #ray { stroke: #e1f4ff }
+@keyframes sail { from { stroke-dashoffset: 1000 } to { stroke-dashoffset: 0 } }
+@keyframes drift { 0%, 100% { translate: 0 1px } 50% { translate: 0 -2.6px } }
+@keyframes glow { 0%, 100% { scale: 1; opacity: .9 } 50% { scale: 1.22; opacity: 1 } }
+.forward-enter-active, .back-enter-active { transition: opacity .37s, transform .48s cubic-bezier(.16,.82,.3,1) }
+.forward-leave-active, .back-leave-active { transition: opacity .2s, transform .3s }
+.forward-leave-active .orbitNode, .back-leave-active .orbitNode { pointer-events: none }
+.forward-enter-from, .back-leave-to { opacity: 0; transform: translate(6%, -1%) }
+.back-enter-from, .forward-leave-to { opacity: 0; transform: translate(-6%, -1%) }
+.orbitNode {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 19.3%;
+  max-width: 300px;
+  height: 125px;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  isolation: isolate;
+  --iconSize: clamp(29px, min(2.84vw, 4.72vh), 50px);
+  color: var(--ivory);
+  user-select: none;
+}
+.orbitNode::before { content: ""; position: absolute; inset: 0 2%; background: radial-gradient(ellipse,#050c2450,transparent 71%) }
+.orbIcon {
+  position: absolute;
+  bottom: calc(50% + clamp(15px, 2.26vh, 24px));
+  display: grid;
+  place-items: center;
+  width: var(--iconSize);
+  height: var(--iconSize);
+  filter: drop-shadow(0 1px 5px #0a173e);
+  isolation: isolate;
+  transition: transform .44s cubic-bezier(.2,.77,.22,1), color .32s, filter .4s;
+}
+.orbIcon :deep(svg), .orbIcon :deep(img) {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  stroke-width: 1.25;
+  animation: drift 6s ease-in-out infinite;
+  animation-delay: var(--lag, 0s);
+}
+.orbIcon :deep(img) { border-radius: 4px }
+.orbIcon .orbPeek { position: absolute; inset: 0; object-fit: cover; opacity: 0; border-radius: 50%; transition: opacity .32s }
+.orbIcon::before, .orbIcon::after {
+  content: "";
+  position: absolute;
+  inset: -25%;
+  border-radius: 50%;
+  z-index: -1;
+  opacity: 0;
+  transform: scale(.72);
+  transition: opacity .28s, transform .45s;
+  pointer-events: none;
+}
+.orbIcon::before {
+  background: radial-gradient(circle, #233958ef, #0b1a31f7 60%, #091728fa 97%);
+  border: .6px solid var(--gold);
+  box-shadow: 0 0 0 1.3px #0b1b31, 0 0 0 1.65px var(--gold), 0 0 16px var(--glow);
+}
+.orbIcon::after { inset: -36%; background: var(--gold); clip-path: polygon(50% 0,51.2% 4%,54% 6%,51.2% 7%,50% 12%,48.8% 7%,46% 6%,48.8% 4%) }
+.orbName {
+  position: absolute;
+  top: calc(50% + clamp(13px, 1.9vh, 19px));
+  font: 500 clamp(16px,min(1.51vw,2.85vh),26px)/1.4 var(--song);
+  white-space: nowrap;
+  letter-spacing: .095em;
+  max-width: 99%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 0 4px 5px;
+  text-shadow: 0 1px 6px #0a1743;
+  transition: transform .38s, color .28s, text-shadow .35s;
+}
+.orbPin {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  transition: transform .4s cubic-bezier(.22,.8,.22,1);
+  filter: drop-shadow(0 0 4px var(--glow));
+}
+.orbPin::before, .orbPin::after {
+  content: "";
+  position: absolute;
+  inset: 6px;
+  transform: rotate(45deg);
+  border: 1px solid var(--gold);
+  background: #132332;
+  transition: inset .36s, opacity .4s, transform .6s;
+}
+.orbPin::after { inset: 2px; opacity: 0; background: none }
+.orbPin i { width: 7px; height: 7px; transform: rotate(45deg); background: var(--gold); z-index: 1; transition: transform .42s }
+.orbHalo { position: absolute; pointer-events: none; width: 102px; height: 102px; background: radial-gradient(closest-side,var(--glow),transparent); z-index: -1; opacity: 0; transition: opacity .4s, transform .5s }
+.is-hovered { z-index: 3 }
+.is-hovered .orbIcon { transform: translateY(calc(-1 * var(--iconSize))) scale(1.92); color: var(--gold); filter: drop-shadow(0 3px 9px #02091c7a) }
+.is-hovered .orbIcon::before, .is-hovered .orbIcon::after, .is-hovered .orbPeek { opacity: 1; transform: scale(1) }
+.is-hovered .orbIcon :deep(svg), .is-hovered .orbIcon :deep(img) { animation-play-state: paused; stroke-width: 1.07 }
+.is-hovered .orbPin::before { inset: 2px; opacity: .93 }
+.is-hovered .orbPin i { width: 28px; height: 28px; position: absolute; top: -2px; left: -2px; transform: none; clip-path: var(--star); animation: glow 3s ease-in-out infinite }
+.is-hovered .orbPin::after { opacity: .63; inset: -5px; transform: rotate(135deg) }
+.is-hovered .orbPin { transform: scale(1.06) }
+.is-hovered .orbHalo { opacity: .92; transform: scale(1.27) }
+.is-hovered .orbName { transform: translateY(5px); color: var(--gold); text-shadow: 0 0 12px var(--glow), 0 2px 5px #02081a }
+.orbitNode:focus-visible { outline: 1px solid var(--gold); outline-offset: 4px; border-radius: 8px }
+.empty { position: absolute; top: 69%; left: 12%; font: 500 17px var(--song); color: #e5eaff }
+#tide {
+  position: absolute;
+  bottom: max(calc(7.8% - 22px), calc(32px + env(safe-area-inset-bottom)));
+  inset-inline: var(--inset);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+  color: #e9eef7;
+  pointer-events: none;
+}
+#orbitControls, #pageJumps { display: flex; align-items: center; position: relative; gap: 20px }
+#orbitControls button, #pageJumps { pointer-events: auto }
+#orbitControls button { color: #e4e2da; height: 44px; transition: transform .4s, color .35s }
+#orbitControls button svg { width: 48px }
+#orbitControls button:hover { color: var(--gold) }
+#prevPage:hover { transform: translateX(-6px) }
+#nextPage:hover { transform: translateX(6px) }
+#pageRead { min-width: 76px; color: #acbaca; font: italic 17px Georgia, serif; text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap }
+#pageRead strong { color: var(--ivory); font: italic 25px Georgia, serif }
+#pageJumps { gap: 2px; max-width: calc(100% - 254px); height: 41px; overflow-x: auto; scrollbar-width: none }
+#pageJumps button { flex: none; width: 27px; height: 100%; display: grid; place-items: center }
+#pageJumps button::before { content: ""; width: 6px; height: 6px; transform: rotate(45deg); border: 1px solid #b8c3cc; transition: background .26s, transform .27s, box-shadow .35s }
+#pageJumps button:is(:hover,[aria-current=page])::before { background: var(--gold); transform: rotate(135deg); box-shadow: 0 0 0 2px #0a1625, 0 0 0 3px var(--gold), 0 0 15px var(--glow); border-color: var(--gold) }
+#pageJumps button:focus-visible { outline-offset: -3px }
+@media (max-width: 850px) { .orbName { letter-spacing: .04em } }
+@media (max-width: 620px) {
+  .orbitNode { width: 44%; height: 116px; --iconSize: 34px }
+  .orbName { font-size: clamp(16px,4.63vw,22px); letter-spacing: .07em }
+  .empty { left: 6%; top: 69%; font-size: 13px; width: 36%; text-align: center }
+  #tide { bottom: calc(27px + env(safe-area-inset-bottom)); height: auto; flex-direction: column }
+  #orbitControls { gap: 15px; height: 37px }
+  #orbitControls button { height: 37px }
+  #pageRead { font-size: 15px; min-width: 74px }
+  #pageRead strong { font-size: 23px }
+  #pageJumps { max-width: 94%; height: 33px; gap: 1px }
+  #pageJumps button { width: clamp(24px,7.3vw,33px) }
+}
+@media (max-height: 680px) {
+  .orbitNode { --iconSize: 28px }
+  .orbName { font-size: 16px }
+  #tide { flex-direction: row; bottom: calc(24px + env(safe-area-inset-bottom)) }
+  #orbitControls { gap: 4px }
+  #orbitControls button svg { width: 36px }
+  #pageJumps { max-width: calc(100% - 165px) }
 }
 @media (prefers-reduced-motion: reduce) {
-  .guide-card, .boat, .boat-drawing, .boat-flag, .boat-flag-face, .page-direction, .page-direction-arrow, .page-dot, .page-left-enter-active, .page-left-leave-active, .page-right-enter-active, .page-right-leave-active { animation: none; transition: none; }
+  #homePage :deep(*) { animation: none !important; transition: none !important }
 }
 </style>

@@ -1,276 +1,274 @@
 <script setup lang="ts">
-import { onMounted, ref, nextTick } from 'vue'
-import { LoaderCircle, Pencil, RefreshCw, Trash2, Upload } from 'lucide-vue-next'
+import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { Maximize2, Upload } from 'lucide-vue-next'
+import { getAdminImages, getGalleryTags, uploadAdminImage } from '@/api/media'
 import { ApiError } from '@/types/api'
-import type { GalleryImageListItem } from '@/types/media'
-import { deleteAdminImage, getAdminImages, updateImageDisplayName, uploadAdminImage } from '@/api/media'
+import type { GalleryImageFilters, GalleryImageListItem, GalleryImageMetadata } from '@/types/media'
 import { prepareImageUpload } from '@/utils/imageUpload'
+import AdminSearch from '@/components/admin/AdminSearch.vue'
+import ImageEditor from '@/components/admin/ImageEditor.vue'
+import { useUploadBatch } from '@/components/admin/mediaTools'
 import Lightbox from '@/components/Lightbox.vue'
 
-const STORAGE_KEY = 'faramita-webp-enabled'
-
 const images = ref<GalleryImageListItem[]>([])
-const loading = ref(false)
-const loadingMore = ref(false)
-const uploading = ref(false)
-const errorMessage = ref('')
-const successMessage = ref('')
-const uploadInput = ref<HTMLInputElement | null>(null)
-const deletingId = ref<number | null>(null)
-const savingId = ref<number | null>(null)
-const editingId = ref<number | null>(null)
-const editingName = ref('')
-const editInput = ref<HTMLInputElement | null>(null)
-const lightboxIndex = ref<number | null>(null)
+const editor = ref<GalleryImageListItem>()
+const viewing = ref<number>()
+const uploadInput = ref<HTMLInputElement>()
+const query = ref('')
+const tag = ref('')
+const tags = ref<string[]>([])
+const sort = ref<NonNullable<GalleryImageFilters['sort']>>('newest')
+const filters = [
+  { label: '全部素材', shown: undefined },
+  { label: '展出中', shown: true },
+  { label: '已隐藏', shown: false },
+]
+const shown = ref<boolean>()
 const nextCursor = ref<number | null>(null)
 const hasMore = ref(false)
+const loading = ref(false)
+const error = ref('')
+const tagError = ref(false)
+const notice = ref('')
+let revision = 0
+let tagRevision = 0
+let timer: number | undefined
 
-const useWebp = ref(getSavedWebp())
+const storageKey = 'faramita-webp-enabled'
+const useWebp = ref(true)
+try {
+  useWebp.value = localStorage.getItem(storageKey) !== 'false'
+} catch { /* Preference is local to this view when storage is disabled. */ }
+watch(useWebp, enabled => {
+  try { localStorage.setItem(storageKey, String(enabled)) } catch { /* Storage is optional. */ }
+})
 
-function getSavedWebp(): boolean {
+const { run, progress, failures } = useUploadBatch(async file => {
+  const convert = useWebp.value && !['image/gif', 'image/webp'].includes(file.type)
+  const { uploadFile, width, height } = await prepareImageUpload(file, convert)
+  return uploadAdminImage(uploadFile, width, height)
+})
+
+async function loadTags() {
+  const id = ++tagRevision
   try {
-    const stored = localStorage.getItem(STORAGE_KEY)
-    return stored !== null ? stored === 'true' : true
+    const result = await getGalleryTags(true)
+    if (id !== tagRevision) return
+    tagError.value = false
+    tags.value = result
+    if (tag.value && !result.includes(tag.value)) tag.value = ''
   } catch {
-    return true
+    if (id === tagRevision) tagError.value = true
   }
 }
 
-function saveWebp(enabled: boolean) {
-  try {
-    localStorage.setItem(STORAGE_KEY, String(enabled))
-  } catch {
-    // ignore
+async function load(append = false) {
+  window.clearTimeout(timer)
+  const id = ++revision
+  error.value = ''
+  loading.value = true
+  if (!append) {
+    images.value = []
+    hasMore.value = false
+    nextCursor.value = null
   }
-}
-
-function toggleWebp() {
-  useWebp.value = !useWebp.value
-  saveWebp(useWebp.value)
-}
-
-async function loadImages(reset = true) {
-  if (loading.value || loadingMore.value) return
-  reset ? loading.value = true : loadingMore.value = true
-  errorMessage.value = ''
-
   try {
-    const page = await getAdminImages(reset ? null : nextCursor.value)
-    images.value = reset ? page.items : [...images.value, ...page.items]
+    const page = await getAdminImages(nextCursor.value, 32, {
+      q: query.value, tag: tag.value, sort: sort.value, shown: shown.value,
+    })
+    if (id !== revision) return
+    images.value.push(...page.items)
     nextCursor.value = page.nextCursor
     hasMore.value = page.hasMore
-  } catch (error) {
-    errorMessage.value = error instanceof ApiError ? error.message : '图片列表加载失败'
+  } catch (e) {
+    if (id === revision) error.value = e instanceof ApiError ? e.message : '图片加载失败，请重试'
   } finally {
-    loading.value = false
-    loadingMore.value = false
+    if (id === revision) loading.value = false
   }
 }
 
-async function handlePickFile(event: Event) {
-  const input = event.target as HTMLInputElement
-  const file = input.files?.item(0)
-  if (!file) return
+async function loadMore() {
+  if (hasMore.value && !loading.value) await load(true)
+}
 
-  uploading.value = true
-  errorMessage.value = ''
-  successMessage.value = ''
+// Invalidate in-flight results immediately, including during the typing delay.
+watch([query, tag, sort, shown], ([q], [previous]) => {
+  ++revision
+  window.clearTimeout(timer)
+  images.value = []
+  loading.value = true
+  hasMore.value = false
+  error.value = notice.value = ''
+  timer = window.setTimeout(() => void load(), q === previous ? 0 : 220)
+}, { flush: 'sync' })
 
-  try {
-    const { uploadFile, width, height } = await prepareImageUpload(file, useWebp.value)
-    await uploadAdminImage(uploadFile, width, height)
-    successMessage.value = '图片上传成功'
-    await loadImages(true)
-  } catch (error) {
-    errorMessage.value = error instanceof ApiError ? error.message : '图片上传失败'
-  } finally {
-    uploading.value = false
-    if (uploadInput.value) uploadInput.value.value = ''
+function clearFilters() {
+  query.value = tag.value = ''
+  shown.value = undefined
+}
+
+async function upload() {
+  const input = uploadInput.value
+  if (!input?.files?.length || progress.value) return
+  notice.value = ''
+  const ids = await run(input.files)
+  input.value = ''
+  if (!ids.length) return
+  clearFilters()
+  sort.value = 'newest'
+  notice.value = '已上传 ' + ids.length + ' 张图片，默认隐藏。点击图片可设置展出。'
+  await load()
+  if (ids.length === 1) editor.value = images.value.find(item => item.id === ids[0])
+}
+
+function finishEdit(metadata?: GalleryImageMetadata) {
+  const item = editor.value
+  if (!item) return
+  editor.value = undefined
+  notice.value = metadata ? '已保存作品信息' : '作品已删除'
+  if (metadata) Object.assign(item, metadata)
+  if (sort.value === 'title' || query.value.trim()) {
+    // The new title can move this item across pages or change the search result.
+    void load()
+  } else if (!metadata || (tag.value && !item.tags.includes(tag.value))
+    || (shown.value !== undefined && shown.value !== item.shown)) {
+    images.value = images.value.filter(i => i.id !== item.id)
+    if (!images.value.length && hasMore.value) void load()
   }
+  void loadTags()
 }
 
-async function handleDelete(id: number) {
-  if (deletingId.value !== null) return
-  if (!confirm('确定要删除这张图片吗？此操作不可撤销。')) return
-
-  deletingId.value = id
-  errorMessage.value = ''
-  successMessage.value = ''
-
-  try {
-    await deleteAdminImage(id)
-    images.value = images.value.filter((img) => img.id !== id)
-    successMessage.value = '图片已删除'
-  } catch (error) {
-    errorMessage.value = error instanceof ApiError ? error.message : '图片删除失败'
-  } finally {
-    deletingId.value = null
-  }
+function browseTag(value: string) {
+  viewing.value = undefined
+  tag.value = value
 }
 
-function startEdit(image: GalleryImageListItem) {
-  editingId.value = image.id
-  editingName.value = image.displayName
-  nextTick(() => {
-    editInput.value?.focus()
-  })
-}
-
-function cancelEdit() {
-  editingId.value = null
-  editingName.value = ''
-}
-
-async function saveEdit(image: GalleryImageListItem) {
-  const name = editingName.value.trim()
-  if (!name || name === image.displayName) {
-    cancelEdit()
-    return
-  }
-
-  errorMessage.value = ''
-  successMessage.value = ''
-  savingId.value = image.id
-
-  try {
-    await updateImageDisplayName(image.id, name)
-    image.displayName = name
-    successMessage.value = '展示名已保存'
-    cancelEdit()
-  } catch (error) {
-    errorMessage.value = error instanceof ApiError ? error.message : '展示名更新失败'
-  } finally {
-    savingId.value = null
-  }
-}
-
-function onEditKeydown(event: KeyboardEvent, image: GalleryImageListItem) {
-  if (event.key === 'Enter') {
-    saveEdit(image)
-  } else if (event.key === 'Escape') {
-    cancelEdit()
-  }
-}
-
-function openLightbox(index: number) {
-  lightboxIndex.value = index
-}
-
-onMounted(() => loadImages(true))
+onMounted(() => {
+  void load()
+  void loadTags()
+})
+onBeforeUnmount(() => {
+  window.clearTimeout(timer)
+  ++revision
+  ++tagRevision
+})
 </script>
 
 <template>
-  <section class="max-w-7xl mx-auto px-6 py-10">
-    <div class="flex flex-col gap-6 md:flex-row md:items-end md:justify-between mb-8">
-      <div>
-        <h1 class="font-heading text-3xl text-gray-900 dark:text-white mb-3">图片管理</h1>
-        <p class="text-sm text-muted">
-          <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
-            <span class="relative">
-              <input type="checkbox" class="peer sr-only" :checked="useWebp" @change="toggleWebp" />
-              <span class="block h-5 w-9 rounded-full bg-black/15 dark:bg-white/15 transition peer-checked:bg-emerald-500" />
-              <span class="absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white shadow transition peer-checked:translate-x-4" />
-            </span>
-            <span :class="useWebp ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted'">自动转 WebP</span>
-          </label>
-        </p>
-      </div>
-
-      <div class="flex flex-wrap gap-3">
-        <button type="button" class="surface-button-secondary gap-2 px-5 py-3" :disabled="loading || uploading" @click="loadImages(true)">
-          <RefreshCw class="w-4 h-4" :class="{ 'animate-spin': loading }" />
-          刷新
-        </button>
-        <label class="surface-button-primary gap-2 px-5 py-3 text-sm font-medium cursor-pointer" :class="{ 'pointer-events-none opacity-60': uploading }">
-          <Upload class="w-4 h-4" />
-          上传图片
-          <input ref="uploadInput" type="file" accept="image/*,.gif" class="hidden" @change="handlePickFile" />
+  <section>
+    <div class="adm-heading">
+      <h1>图片素材</h1>
+      <div class="adm-actions">
+        <label class="adm-toggle" title="GIF 和 WebP 保留原格式">
+          自动转 WebP
+          <input v-model="useWebp" type="checkbox" role="switch" :disabled="!!progress" />
         </label>
+        <button type="button" class="adm-primary" :disabled="!!progress || loading" @click="uploadInput?.click()">
+          <Upload :size="16" />上传图片
+        </button>
+        <input ref="uploadInput" hidden type="file" multiple accept="image/*,.gif" @change="upload" />
       </div>
     </div>
-
-    <p v-if="uploading" class="mb-6 inline-flex items-center gap-2 rounded-2xl bg-emerald-500/10 px-4 py-3 text-sm text-emerald-600 dark:text-emerald-400"><LoaderCircle class="h-4 w-4 animate-spin" />正在处理并上传图片</p>
-    <p v-else-if="successMessage" class="mb-6 rounded-2xl bg-emerald-500/10 px-4 py-3 text-sm text-emerald-600 dark:text-emerald-400">{{ successMessage }}</p>
-    <p v-if="errorMessage" class="mb-6 rounded-2xl bg-rose-500/10 px-4 py-3 text-sm text-rose-500">{{ errorMessage }}</p>
-
-    <div v-if="loading" class="text-sm text-muted">正在加载图片...</div>
-    <div v-else-if="images.length === 0 && !errorMessage" class="rounded-3xl border border-dashed border-black/10 dark:border-white/10 p-10 text-center text-sm text-muted">
-      暂无图片
-    </div>
-
-    <div v-else-if="images.length" class="columns-2 md:columns-3 lg:columns-4 gap-4 space-y-4">
-      <article
-        v-for="(image, index) in images"
-        :key="image.id"
-        class="group relative break-inside-avoid overflow-hidden rounded-2xl"
-        @dblclick="openLightbox(index)"
-      >
-        <img
-          :src="image.downloadUrl"
-          :alt="image.displayName"
-          class="w-full block rounded-2xl cursor-pointer"
-          loading="lazy"
-          role="button"
-          tabindex="0"
-          :aria-label="`预览 ${image.displayName}`"
-          @pointerup="($event.pointerType === 'touch' || $event.pointerType === 'pen') && openLightbox(index)"
-          @keydown.enter="openLightbox(index)"
-          @keydown.space.prevent="openLightbox(index)"
-        />
-
-        <!-- Hover overlay -->
-        <div class="pointer-events-none absolute inset-0 flex flex-col justify-end rounded-2xl bg-gradient-to-t from-black/70 via-black/10 to-transparent p-4 opacity-100 transition-opacity duration-300 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
-          <div v-if="editingId === image.id" class="pointer-events-auto mb-1 grid min-w-0 gap-2" @dblclick.stop>
-            <input
-              ref="editInput"
-              v-model="editingName"
-              class="min-w-0 w-full rounded-lg bg-white/20 px-2.5 py-1 text-sm text-white placeholder:text-white/50 outline-none backdrop-blur-sm"
-              @keydown="onEditKeydown($event, image)"
-              @click.stop
-            />
-            <div class="flex gap-2">
-              <button class="rounded-lg bg-emerald-500 px-2.5 py-1 text-xs text-white disabled:opacity-60" :disabled="savingId === image.id" @click.stop="saveEdit(image)">{{ savingId === image.id ? '保存中' : '保存' }}</button>
-              <button class="rounded-lg bg-white/20 px-2.5 py-1 text-xs text-white/80" :disabled="savingId === image.id" @click.stop="cancelEdit">取消</button>
-            </div>
-          </div>
-          <template v-else>
-            <div class="flex min-w-0 items-center gap-2">
-              <p class="min-w-0 flex-1 truncate text-sm font-medium text-white" :title="image.displayName">{{ image.displayName }}</p>
-              <button class="pointer-events-auto shrink-0 rounded-lg bg-white/10 p-1.5 text-white/70 hover:bg-white/20 hover:text-white" aria-label="编辑展示名" @click.stop="startEdit(image)" @dblclick.stop>
-                <Pencil class="w-3 h-3" />
-              </button>
-            </div>
-          </template>
-          <p class="text-xs text-white/50">
-            {{ image.width ?? '-' }} × {{ image.height ?? '-' }}
-            · {{ Math.round(image.fileSize / 1024) }} KB
-          </p>
-        </div>
-
-        <!-- Delete button -->
+    <div class="adm-tools">
+      <div class="adm-filters" role="group" aria-label="画廊展示状态">
         <button
-          class="absolute right-3 top-3 rounded-xl bg-rose-500/90 p-2 text-white opacity-100 transition-opacity hover:bg-rose-600 disabled:opacity-50 md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100"
-          :disabled="deletingId === image.id"
-          @click.stop="handleDelete(image.id)"
-          @dblclick.stop
+          v-for="filter in filters" :key="filter.label" type="button" :aria-pressed="shown === filter.shown"
+          @click="shown = filter.shown"
+        >{{ filter.label }}</button>
+      </div>
+      <div class="adm-actions options">
+        <AdminSearch v-model="query" placeholder="搜索作品名或标签" />
+        <select v-model="tag" class="adm-select" aria-label="筛选标签">
+          <option value="">全部标签</option>
+          <option v-for="item in tags" :key="item" :value="item">{{ item }}</option>
+        </select>
+        <select v-model="sort" class="adm-select" aria-label="图片排序">
+          <option value="newest">最新上传</option>
+          <option value="oldest">最早上传</option>
+          <option value="title">作品名称</option>
+        </select>
+      </div>
+    </div>
+    <p v-if="progress || notice" class="adm-ok" role="status">{{ progress || notice }}</p>
+    <p v-if="failures.length" class="adm-error" role="alert">{{ failures.join('；') }}</p>
+    <p v-if="tagError" class="adm-error" role="alert">标签加载失败 <button class="adm-button" @click="loadTags">重试</button></p>
+    <p v-if="error" class="adm-error" role="alert">
+      {{ error }} <button class="adm-button" @click="load(hasMore)">重试</button>
+    </p>
+
+    <div v-if="images.length" class="artworks">
+      <article v-for="(image, index) in images" :key="image.id">
+        <button
+          class="edit" type="button" :disabled="!!progress || loading"
+          :aria-label="'编辑 ' + image.displayName + (image.shown ? '，展出中' : '，已隐藏')"
+          @click="editor = image"
         >
-          <Trash2 class="w-4 h-4" />
+          <span class="thumb"><img :src="image.downloadUrl" loading="lazy" decoding="async" alt="" /></span>
+          <span class="caption">
+            <span :title="image.displayName">{{ image.displayName }}</span>
+            <i :class="{ shown: image.shown }" :title="image.shown ? '展出中' : '已隐藏'" />
+          </span>
         </button>
+        <button
+          type="button" class="expand adm-icon" :aria-label="'预览 ' + image.displayName" title="预览"
+          :disabled="!!progress || loading" @click="viewing = index"
+        ><Maximize2 :size="16" /></button>
       </article>
     </div>
-
-    <div v-if="hasMore" class="flex justify-center pt-8">
-      <button type="button" class="surface-button-secondary gap-2 px-5 py-3 text-sm" :disabled="loadingMore" @click="loadImages(false)">
-        <LoaderCircle v-if="loadingMore" class="h-4 w-4 animate-spin" />
-        {{ loadingMore ? '加载中' : '加载更多图片' }}
+    <div v-else-if="loading" class="adm-empty" role="status">正在载入图片…</div>
+    <div v-else-if="!error" class="adm-empty">
+      <template v-if="tag || query || shown !== undefined">
+        没有符合条件的图片
+        <button type="button" class="adm-button" @click="clearFilters">清除筛选</button>
+      </template>
+      <template v-else>暂时没有图片，上传后可在此设置画廊展出。</template>
+    </div>
+    <div v-if="hasMore && !error" class="adm-more">
+      <button class="adm-button" type="button" :disabled="loading || !!progress" @click="loadMore">
+        {{ loading ? '正在载入…' : '加载更多' }}
       </button>
     </div>
 
+    <ImageEditor
+      v-if="editor" :key="editor.id" :image="editor" :tags="tags"
+      @dismiss="editor = undefined" @saved="finishEdit" @removed="finishEdit()"
+    />
     <Lightbox
-      v-if="lightboxIndex !== null && images[lightboxIndex]"
-      :images="images"
-      :initial-index="lightboxIndex"
-      @close="lightboxIndex = null"
+      v-if="viewing !== undefined" :images="images" :initial-index="viewing" :has-more="hasMore"
+      :load-more="loadMore" :error-message="error" @close="viewing = undefined" @tag="browseTag"
     />
   </section>
 </template>
+
+<style scoped>
+.adm-toggle { margin-right: 10px; color: var(--adm-muted); font-size: 13px; }
+.adm-select { max-width: clamp(120px,13vw,215px); }
+.artworks {
+  display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,clamp(182px,15.7vw,282px)),1fr)); gap: 21px 18px;
+}
+article { position: relative; min-width: 0; }
+.edit { display: block; width: 100%; border-radius: 9px; text-align: left; }
+.thumb { display: block; aspect-ratio: 1.36; overflow: hidden; background: #15213c; border-radius: 9px; }
+img { width: 100%; height: 100%; object-fit: cover; transition: transform .4s; }
+.edit:is(:hover,:focus-visible) img { transform: scale(1.045); }
+.caption { display: flex; align-items: center; gap: 10px; padding: 10px 3px 0; color: #dce6ff; font-size: 14px; }
+.caption span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; flex: 1; }
+.caption i { width: 8px; height: 8px; border-radius: 100%; border: 1px solid #8795b5; }
+.caption .shown { border-color: var(--adm-blue); background: var(--adm-blue); box-shadow: 0 0 9px #93baff78; }
+.expand { position: absolute; top: 7px; right: 7px; color: white; background: #050a21ac; width: 34px; min-height: 34px; }
+@media (hover:hover) and (pointer:fine) {
+  article:not(:hover,:focus-within) .expand { opacity: 0; }
+}
+@media (max-width: 900px), (min-width: 1021px) and (max-width: 1120px) {
+  .adm-tools { flex-direction: column-reverse; align-items: stretch; gap: 0; }
+  .options :deep(.adm-search) { flex: 1; }
+  .artworks { grid-template-columns: repeat(3,minmax(0,1fr)); }
+}
+@media (max-width: 610px) {
+  .adm-toggle { margin-right: 4px; gap: 6px; font-size: 12px; }
+  .options :deep(.adm-search) { flex: 1 0 100%; }
+  .adm-select { max-width: none; flex: 1; width: 0; }
+  .artworks { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px 11px; }
+  .caption { font-size: 13px; padding-top: 7px; }
+}
+</style>

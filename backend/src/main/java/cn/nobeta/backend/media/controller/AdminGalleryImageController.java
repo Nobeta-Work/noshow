@@ -4,6 +4,7 @@ import cn.nobeta.backend.auth.security.AdminUserPrincipal;
 import cn.nobeta.backend.common.response.ApiResponse;
 import cn.nobeta.backend.common.response.CursorPageResponse;
 import cn.nobeta.backend.media.dto.GalleryImageListItemResponse;
+import cn.nobeta.backend.media.dto.GalleryImageMetadataRequest;
 import cn.nobeta.backend.media.dto.GalleryImageUploadResponse;
 import cn.nobeta.backend.media.service.GalleryImageService;
 import org.slf4j.Logger;
@@ -20,7 +21,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.util.Map;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/admin/images")
@@ -36,10 +37,18 @@ public class AdminGalleryImageController {
     @GetMapping
     public ApiResponse<CursorPageResponse<GalleryImageListItemResponse>> list(
         @RequestParam(required = false) Long cursor,
-        @RequestParam(defaultValue = "32") int limit
+        @RequestParam(defaultValue = "32") int limit,
+        @RequestParam(required = false) String q,
+        @RequestParam(required = false) String tag,
+        @RequestParam(defaultValue = "newest") String sort,
+        @RequestParam(required = false) Boolean shown
     ) {
-        log.debug("GET /api/admin/images");
-        return ApiResponse.success(galleryImageService.list(cursor, limit));
+        return ApiResponse.success(galleryImageService.list(cursor, limit, q, tag, sort, shown));
+    }
+
+    @GetMapping("/tags")
+    public ApiResponse<List<String>> tags() {
+        return ApiResponse.success(galleryImageService.tags(true));
     }
 
     @PostMapping
@@ -50,26 +59,22 @@ public class AdminGalleryImageController {
         @AuthenticationPrincipal AdminUserPrincipal principal
     ) {
         log.info("POST /api/admin/images: filename={}, size={}", file.getOriginalFilename(), file.getSize());
-        log.info("POST /api/admin/images: filename={}, size={}", file.getOriginalFilename(), file.getSize());
         return ApiResponse.success("图片上传成功", galleryImageService.upload(file, width, height, principal));
     }
 
     @DeleteMapping("/{id}")
     public ApiResponse<Void> delete(@PathVariable Long id) {
         log.info("DELETE /api/admin/images/{}", id);
-        log.info("DELETE /api/admin/images/{}", id);
         galleryImageService.deleteById(id);
         return ApiResponse.success("图片已删除", null);
     }
 
     @PatchMapping("/{id}")
-    public ApiResponse<Void> updateDisplayName(
+    public ApiResponse<Void> updateMetadata(
         @PathVariable Long id,
-        @RequestBody Map<String, String> body
+        @RequestBody GalleryImageMetadataRequest body
     ) {
-        log.info("PATCH /api/admin/images/{}: displayName={}", id, body.get("displayName"));
-        log.info("PATCH /api/admin/images/{}: displayName={}", id, body.get("displayName"));
-        galleryImageService.updateDisplayName(id, body.get("displayName"));
-        return ApiResponse.success("展示名已更新", null);
+        galleryImageService.updateMetadata(id, body);
+        return ApiResponse.success("图片信息已更新", null);
     }
 }

@@ -111,8 +111,9 @@ public class SecurityConfig {
             http.oauth2Login(oauth -> oauth
                 .authorizationEndpoint(endpoint -> endpoint.authorizationRequestResolver(resolver))
                 .userInfoEndpoint(info -> info.oidcUserService(oidcUsers))
+                // This fixed landing page checks the new session before restoring the route for this tab.
                 .successHandler((request, response, authentication) ->
-                    response.sendRedirect(sso.frontendUrl() + "/admin/guides"))
+                    response.sendRedirect(sso.frontendUrl() + "/admin/login?sso=complete"))
                 .failureHandler((request, response, exception) -> {
                     String error = exception instanceof org.springframework.security.oauth2.core.OAuth2AuthenticationException ex
                         && "access_denied".equals(ex.getError().getErrorCode()) ? "access_denied" : "sso_failed";

@@ -1,69 +1,29 @@
-# Noshow
+# Noshow 0.7.0
 
-<p align="center">
-    <a href="https://nobeta.cn"><img src="https://nobeta.cn/i/2026/08/01/8e7e87.webp" width="30%"/></a>
-    <br>
-    <a href="https://nobeta.cn">Noshow</a> | <a href="https://nobeta.cn"><em>v0.6.0</em></a>
-</p>
+[Noshow](https://nobeta.cn) 是基于 Vue 3、Spring Boot 和 MySQL 的个人门户。每次刷新都会随机生成一棵彼岸树，星环支持点击、方向键和滑动翻页。日月随访客本地时间切换，也可点击日月手动切换。
 
-Noshow 是一个极简个人门户网站，支持 **前端静态** / **前后端分离部署**，采用 Vue3 + SpringBoot 技术栈。
+## 部署
 
-## 静态部署
+1. 使用 Node.js `^20.19.0 || >=22.12.0`，在 `frontend` 目录执行 `npm ci` 和 `npm run build`。将 `dist/` 发布到站点根目录。开发时使用 `npm run dev`，Vite 默认代理到 `localhost:8081`。
+2. 按 [后端部署说明](backend/README.md) 配置 Java 21、MySQL 和媒体存储。新安装使用 [全量脚本](infra/mysql/init.sql)，从 0.6.0 升级仅执行一次 [增量脚本](infra/mysql/v0.7.0_update.sql)。
+3. 同源部署时，将 `/api/`、`/i/`、`/f/`、`/oauth2/`、`/login/oauth2/` 原样代理到后端。其余前端路由回退到 `index.html`，以支持直接打开详情页和管理页。
 
-静态部署只需要 `frontend` 文件夹。将 `frontend/src/config/guideProjects.ts` 中的 `GUIDE_DATA_SOURCE` 设置为 `STATIC`，并维护同一文件内的 `GUIDE_PROJECT_CONFIG`，即可生成不依赖后端的个人门户。
+启用 [Para Auth SSO](docs/SSO.md) 后，进入管理页或检测到本站会话失效时会自动发起授权。认证中心仍有有效登录态且允许授权时，用户可直接回到目标管理页。公开页面无需登录。
 
-Guide 配置支持与管理端一致的公开属性：
+## 导航与静态部署
 
-| 属性 | 说明 |
+默认 `AUTO` 模式优先读取在线导航。在 `/admin/guides` 中编辑导航，`sortOrder` 越小越靠前。后端不可用时回退到 [本地导航配置](frontend/src/config/guideProjects.ts)。后端正常返回空列表或导航已下线时，以在线结果为准。
+
+| 状态 | 星环行为 |
 | --- | --- |
-| `slug` | 详情页路径标识，只支持小写字母、数字和连字符 |
-| `title`、`subtitle`、`description` | 首页卡片展示内容 |
-| `logoUrl` | Logo 地址，可使用 HTTP 地址、站内路径或导入的本地图片；填写 `null` 可隐藏 |
-| `mainUrl`、`mainLabel` | 详情页主链接与文案 |
-| `subUrl`、`subLabel` | 详情页副链接与文案 |
-| `markdownContent` | 详情页 Markdown 正文 |
-| `status` | `PUBLISH`、`REDIRECT` 或 `DRAFT` |
-| `sortOrder` | 首页排序值，数值越小越靠前 |
+| `PUBLISH` | 打开 `/guide/:slug`，展示图标、主副链接与 Markdown 正文 |
+| `REDIRECT` | 直接打开 `mainUrl`，例如站内画廊 `/gallery` |
+| `DRAFT` | 不在星环展示，公开详情页不可访问 |
 
-状态行为：
+只部署静态导航时，将 `GUIDE_DATA_SOURCE` 改为 `'STATIC'`，编辑 `GUIDE_PROJECT_CONFIG` 后重新构建前端。静态配置会随前端发布，草稿中也不要放入私密内容。画廊、管理功能和实时访客痕迹依赖后端。
 
-- `PUBLISH`：显示在首页，点击后进入 `/guide/:slug` 详情页。
-- `REDIRECT`：显示在首页，点击后直接打开 `mainUrl`；必须配置 `mainUrl`，其余详情字段会被忽略。
-- `DRAFT`：保留配置但不出现在首页，也不能通过静态详情路由访问。
+## 画廊与访客
 
-配置示例：
-
-```ts
-{
-  slug: 'project-name',
-  title: 'Project',
-  subtitle: '项目副标题',
-  description: '用于首页卡片的一句话简介',
-  logoUrl: '/icons/project.png',
-  mainUrl: 'https://example.com',
-  mainLabel: '访问项目',
-  subUrl: 'https://github.com/example/project',
-  subLabel: '查看源码',
-  markdownContent: '# Project\n\n使用 Markdown 编写详情。',
-  status: 'PUBLISH',
-  sortOrder: 10,
-}
-```
-
-完成配置后，在 `frontend` 目录执行 `npm install` 和 `npm run build`，将生成的 `dist` 目录部署到任意静态托管服务即可。静态服务器需要将未知路径回退到 `index.html`，以支持详情页刷新。
-
-保留 `AUTO` 模式时，前端会优先请求后端 Guide 接口；连接失败后自动降级到本地配置。
-
-## 全栈部署
-
-*v0.6.0* 引入 SSO(RP) 支持，可以参阅 [SSO 说明](./docs/SSO.md) 查看开关 SSO 支持的详情。
-
-全栈部署除了前端外，需求后端 `SpringBoot + MySQL` 提供服务。*当然，通过接口解耦，你可以自己自定义/改进后端*。
-
-项目 `infra` 文件夹提供了 MySQL 初始化脚本与后端 `docker-compose` 配置。
-
-## 效果展示
-
-*前端主页效果如下*
-
-![主页](https://nobeta.cn/i/2026/08/20/ffd935.webp)
+- 在 `/admin/images` 的图片信息弹窗中设置展示名、标签和展示状态。升级后旧图继续展示，新上传图片默认隐藏。**隐藏图片的 `/i/` 直链仍可访问**，公开画廊不会列出该图片及其独有的标签。
+- `/gallery` 可按名称、原文件名或标签搜索，按标签筛选，按上传顺序或名称排序。
+- 岸边灯火根据公开页面的活跃标签页数量变化。后端只在单个实例内存中保留最近 45 秒的随机访客标识，不写入数据库。

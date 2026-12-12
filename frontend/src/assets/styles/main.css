@@ -1,92 +1,39 @@
 /**
  * Nobeta portal design system
- * 公共站点以黑色海图为基调，后台继续复用通用表面组件。
+ * 公共页面和管理页面共享深色表面、文字和焦点样式。
  */
 
 @import "tailwindcss";
 
-@custom-variant dark (&:where(.dark, .dark *));
-
-@theme {
-  --font-serif: 'Agbalumo', 'ZCOOL KuaiLe', 'Noto Serif SC', 'Songti SC', serif;
-  --font-sans: 'Agbalumo', 'ZCOOL KuaiLe', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
-  --ease-out-expo: cubic-bezier(0.19, 1, 0.22, 1);
-  --ease-in-out-soft: cubic-bezier(0.4, 0, 0.2, 1);
+@theme static {
+  --font-serif: "Songti SC", STSong, "Noto Serif CJK SC", SimSun, serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
 }
 
 @layer base {
   :root {
-    --bg-primary: white;
-    --bg-secondary: white;
-    --text-primary: #1f2a29;
-    --text-secondary: rgba(31, 42, 41, 0.68);
-    --text-tertiary: rgba(31, 42, 41, 0.46);
-    --border-subtle: rgba(31, 42, 41, 0.08);
-    --border-hover: rgba(31, 42, 41, 0.18);
-    --shadow-soft: 0 4px 20px -2px rgba(31, 42, 41, 0.08);
-    --accent-color: #147b78;
-    --surface-glass: white;
-    --surface-solid: #ffffff;
-    --surface-control: white;
-    --surface-hover: rgba(31, 42, 41, 0.06);
-    --portal-ink: #1f2a29;
-    --portal-ink-soft: rgba(31, 42, 41, 0.62);
-    --portal-ink-faint: rgba(31, 42, 41, 0.3);
-    --portal-accent: #147b78;
-    --portal-surface: white;
-    --portal-surface-soft: rgba(31, 42, 41, 0.055);
-    --portal-border: rgba(31, 42, 41, 0.58);
-    --portal-border-soft: rgba(31, 42, 41, 0.2);
-    --portal-accent-wash: rgba(20, 123, 120, 0.08);
-    --portal-flag-ink: white;
-    --portal-dot: rgba(31, 42, 41, 0.4);
-    --portal-noise-opacity: 0.1;
-    --portal-noise-blend: multiply;
-    --portal-home-background: radial-gradient(circle at 50% 34%, rgba(62, 106, 102, 0.035), transparent 40%), #ffffff;
-    --portal-header-bg: white;
-    --portal-header-mobile-bg: white;
-    --transition-duration: 0.5s;
-    --transition-ease: cubic-bezier(0.4, 0, 0.2, 1);
+    color-scheme: dark;
+    --paper: #05091c;
+    --ivory: #fff8e8;
+    --gold: #ffe1a9;
+    --song: var(--font-serif);
+    --sub: #a1afd0;
+    --line: #b1c9ff29;
+    --star: polygon(50% 0,59% 33%,67% 41%,100% 50%,67% 59%,59% 67%,50% 100%,41% 67%,33% 59%,0 50%,33% 41%,41% 33%);
+    --inset: max(4vw, env(safe-area-inset-left), env(safe-area-inset-right));
+    --header: 72px;
+    --bg-primary: var(--paper);
+    --bg-secondary: #0b142a;
+    --text-primary: #f5f7ff;
   }
-
-  .dark {
-    --bg-primary: #06110f;
-    --bg-secondary: #0b1715;
-    --text-primary: #edf3ee;
-    --text-secondary: rgba(237, 243, 238, 0.68);
-    --text-tertiary: rgba(237, 243, 238, 0.46);
-    --border-subtle: rgba(255, 255, 255, 0.08);
-    --border-hover: rgba(255, 255, 255, 0.16);
-    --shadow-soft: 0 8px 40px -4px rgba(0, 0, 0, 0.8);
-    --accent-color: #7fe6e0;
-    --surface-glass: rgba(10, 21, 19, 0.82);
-    --surface-solid: #0f1e1b;
-    --surface-control: rgba(12, 24, 22, 0.9);
-    --surface-hover: rgba(237, 243, 238, 0.07);
-    --portal-ink: #edf3ee;
-    --portal-ink-soft: rgba(237, 243, 238, 0.58);
-    --portal-ink-faint: rgba(237, 243, 238, 0.3);
-    --portal-accent: #7fe6e0;
-    --portal-surface: rgba(6, 17, 15, 0.32);
-    --portal-surface-soft: rgba(237, 243, 238, 0.06);
-    --portal-border: rgba(237, 243, 238, 0.72);
-    --portal-border-soft: rgba(237, 243, 238, 0.2);
-    --portal-accent-wash: rgba(127, 230, 224, 0.07);
-    --portal-flag-ink: #06110f;
-    --portal-dot: rgba(237, 243, 238, 0.42);
-    --portal-noise-opacity: 0.16;
-    --portal-noise-blend: screen;
-    --portal-home-background: radial-gradient(circle at 50% 34%, rgba(49, 92, 86, 0.22), transparent 34%), #06110f;
-    --portal-header-bg: rgba(6, 17, 15, 0.82);
-    --portal-header-mobile-bg: rgba(6, 17, 15, 0.96);
-  }
+  @media (max-width: 850px) { :root { --header: 62px } }
+  @media (max-width: 620px) { :root { --header: 60px } }
+  :focus-visible { outline: 2px solid #bbccff; outline-offset: 4px }
+  button:enabled { cursor: pointer }
+  body:has(dialog[open]) { overflow: hidden }
 
   html {
     @apply antialiased scroll-smooth;
-    transition:
-      background-color 0.35s cubic-bezier(0.25, 0.46, 0.45, 0.94),
-      color 0.35s cubic-bezier(0.25, 0.46, 0.45, 0.94),
-      border-color 0.35s cubic-bezier(0.25, 0.46, 0.45, 0.94);
   }
 
   body {
@@ -97,103 +44,10 @@
     color: var(--text-primary);
     font-family: var(--font-sans);
     line-height: 1.6;
-    transition: inherit;
   }
 
   button,
   a {
     -webkit-tap-highlight-color: transparent;
   }
-}
-
-@layer utilities {
-  .smooth-transition {
-    transition-property: color, background-color, border-color, transform, opacity, box-shadow, filter;
-    transition-duration: var(--transition-duration);
-    transition-timing-function: var(--transition-ease);
-  }
-
-  .font-heading {
-    font-family: var(--font-serif);
-  }
-
-  .surface-panel {
-    border: 1px solid var(--border-subtle);
-    background: var(--surface-glass);
-    @apply backdrop-blur-xl;
-  }
-
-  .surface-panel-strong {
-    border: 1px solid var(--border-subtle);
-    background: var(--surface-solid);
-  }
-
-  .surface-input {
-    color: var(--text-primary);
-    border: 1px solid var(--border-hover);
-    background: var(--surface-control);
-    @apply rounded-2xl px-4 py-3 placeholder:text-gray-400 dark:placeholder:text-gray-500 outline-none;
-  }
-
-  .surface-input:focus {
-    border-color: var(--accent-color);
-  }
-
-  .surface-button-primary {
-    @apply inline-flex items-center justify-center rounded-full bg-gray-900 text-white hover:bg-black transition-colors disabled:cursor-not-allowed disabled:opacity-60 dark:bg-[#152622] dark:text-white dark:hover:bg-[#1f322d] dark:border dark:border-white/10;
-  }
-
-  .surface-button-secondary {
-    color: var(--text-primary);
-    border: 1px solid var(--border-hover);
-    background: var(--surface-glass);
-    @apply inline-flex items-center justify-center rounded-full px-6 py-3 text-sm transition-colors;
-  }
-
-  .surface-button-secondary:hover {
-    border-color: var(--accent-color);
-    background: var(--surface-hover);
-  }
-
-  .surface-button-icon {
-    color: var(--text-primary);
-    border: 1px solid var(--border-subtle);
-    background: var(--surface-glass);
-    outline: none;
-    @apply inline-flex items-center justify-center rounded-full p-3 transition-colors;
-  }
-
-  .surface-button-icon:hover,
-  .surface-button-icon:focus-visible {
-    color: var(--accent-color);
-    border-color: var(--accent-color);
-    background: var(--surface-hover);
-  }
-
-  .surface-button-icon:focus-visible {
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-color) 18%, transparent);
-  }
-
-  .surface-menu-item {
-    color: var(--text-primary);
-    @apply flex items-center gap-3 px-4 py-3 transition-colors;
-  }
-
-  .surface-menu-item:hover {
-    background: var(--surface-hover);
-  }
-
-  .text-muted {
-    color: var(--text-secondary);
-  }
-
-  .text-subtle {
-    color: var(--text-tertiary);
-  }
-}
-
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
 }

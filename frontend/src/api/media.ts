@@ -1,5 +1,7 @@
 import { request } from '@/api/http'
 import type {
+  GalleryImageFilters,
+  GalleryImageMetadata,
   GalleryImageListItem,
   GalleryImageUploadResponse,
   CursorPage,
@@ -17,12 +19,33 @@ export function getAdminFiles(cursor?: number | null, limit = 32) {
   return request<CursorPage<StoredFileListItem>>(`/api/admin/files?${pageQuery(cursor, limit)}`)
 }
 
-export function getAdminImages(cursor?: number | null, limit = 32) {
-  return request<CursorPage<GalleryImageListItem>>(`/api/admin/images?${pageQuery(cursor, limit)}`)
+function galleryQuery(cursor: number | null | undefined, limit: number, filters: GalleryImageFilters) {
+  const params = new URLSearchParams(pageQuery(cursor, limit))
+  if (filters.q?.trim()) params.set('q', filters.q.trim())
+  if (filters.tag?.trim()) params.set('tag', filters.tag.trim())
+  if (filters.sort) params.set('sort', filters.sort)
+  if (filters.shown !== undefined) params.set('shown', String(filters.shown))
+  return params.toString()
 }
 
-export function getPublicGalleryImages(cursor?: number | null, limit = 24) {
-  return request<CursorPage<GalleryImageListItem>>(`/api/public/gallery-images?${pageQuery(cursor, limit)}`)
+export function getAdminImages(cursor?: number | null, limit = 32, filters: GalleryImageFilters = {}) {
+  return request<CursorPage<GalleryImageListItem>>(`/api/admin/images?${galleryQuery(cursor, limit, filters)}`)
+}
+
+export function getPublicGalleryImages(cursor?: number | null, limit = 24, filters: GalleryImageFilters = {}) {
+  const query = galleryQuery(cursor, limit, filters)
+  return request<CursorPage<GalleryImageListItem>>(`/api/public/gallery-images?${query}`)
+}
+
+export function getGalleryTags(admin = false) {
+  return request<string[]>(admin ? '/api/admin/images/tags' : '/api/public/gallery-images/tags')
+}
+
+export function updateImageMetadata(id: number, data: GalleryImageMetadata) {
+  return request<void>(`/api/admin/images/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify(data),
+  })
 }
 
 export async function uploadAdminFile(file: File) {

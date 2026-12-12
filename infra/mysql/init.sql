@@ -1,3 +1,4 @@
+-- Noshow 0.7.0 · fresh installation
 CREATE DATABASE IF NOT EXISTS noshow
     DEFAULT CHARACTER SET utf8mb4
     COLLATE utf8mb4_unicode_ci;
@@ -20,6 +21,7 @@ CREATE TABLE gallery_image (
     id BIGINT NOT NULL AUTO_INCREMENT,
     original_filename VARCHAR(255) NOT NULL,
     display_name VARCHAR(255) NULL,
+    shown TINYINT(1) NOT NULL DEFAULT 0,
     content_type VARCHAR(120) NOT NULL,
     file_size BIGINT NOT NULL,
     width INT NOT NULL,
@@ -29,9 +31,20 @@ CREATE TABLE gallery_image (
     uploaded_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     UNIQUE KEY uk_gallery_image_storage_key (storage_key),
+    KEY idx_gallery_image_shown_id (shown, id),
     KEY idx_gallery_image_uploaded_at (uploaded_at),
     CONSTRAINT fk_gallery_image_uploaded_by
         FOREIGN KEY (uploaded_by) REFERENCES admin_user (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE gallery_image_tag (
+    image_id BIGINT NOT NULL,
+    tag VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+    sort_order SMALLINT UNSIGNED NOT NULL,
+    PRIMARY KEY (image_id, tag),
+    KEY idx_gallery_image_tag_lookup (tag, image_id),
+    CONSTRAINT fk_gallery_image_tag_image
+        FOREIGN KEY (image_id) REFERENCES gallery_image (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE stored_file (

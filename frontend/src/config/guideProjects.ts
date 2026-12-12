@@ -1,4 +1,3 @@
-import defaultGuideIcon from '@/assets/icons/pic.png'
 import type { GuidePublicDetail, GuideStatus } from '@/types/guide'
 
 export type GuideDataSource = 'AUTO' | 'STATIC'
@@ -23,7 +22,7 @@ export interface GuideProjectConfig {
 export const GUIDE_DATA_SOURCE: GuideDataSource = 'AUTO'
 
 // 纯前端部署只需维护此数组。
-// 未填写 logoUrl 时使用默认图标；显式填写 null 可隐藏图标。
+// 未配置图片时按 slug 使用对应的星环图标。
 // REDIRECT 只使用 mainUrl；DRAFT 不会出现在首页，也不能通过 slug 访问。
 export const GUIDE_PROJECT_CONFIG = [
   {
@@ -82,7 +81,7 @@ function normalizeGuideProject(config: GuideProjectConfig): GuidePublicDetail {
     title: config.title,
     subtitle: config.subtitle ?? null,
     description: config.description,
-    logoUrl: config.logoUrl === undefined ? defaultGuideIcon : config.logoUrl,
+    logoUrl: config.logoUrl ?? null,
     mainUrl: config.mainUrl ?? null,
     mainLabel: redirect ? null : (config.mainLabel ?? null),
     subUrl: redirect ? null : (config.subUrl ?? null),

@@ -1,17 +1,16 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import Home from '@/views/Home.vue'
-import GuideProject from '@/views/GuideProject.vue'
-import Gallery from '@/views/Gallery.vue'
-import AdminLogin from '@/views/admin/AdminLogin.vue'
-import GuideList from '@/views/admin/GuideList.vue'
-import GuideCreate from '@/views/admin/GuideCreate.vue'
-import GuideEdit from '@/views/admin/GuideEdit.vue'
-import FileManager from '@/views/admin/FileManager.vue'
-import ImageManager from '@/views/admin/ImageManager.vue'
 import { setupRouterGuards } from '@/router/guards'
+
+const GuideList = () => import('@/views/admin/GuideList.vue')
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
+  scrollBehavior(to, from, savedPosition) {
+    if (to.name === 'home') return { top: 0 }
+    if (savedPosition) return savedPosition
+    return to.path === from.path ? false : { top: 0 }
+  },
   routes: [
     {
       path: '/',
@@ -25,7 +24,7 @@ const router = createRouter({
     {
       path: '/guide/:slug',
       name: 'guide-project',
-      component: GuideProject,
+      component: () => import('@/views/GuideProject.vue'),
       meta: {
         layout: 'public',
       },
@@ -33,7 +32,7 @@ const router = createRouter({
     {
       path: '/gallery',
       name: 'gallery',
-      component: Gallery,
+      component: () => import('@/views/Gallery.vue'),
       meta: {
         layout: 'public',
       },
@@ -47,7 +46,7 @@ const router = createRouter({
     {
       path: '/admin/login',
       name: 'admin-login',
-      component: AdminLogin,
+      component: () => import('@/views/admin/AdminLogin.vue'),
       meta: {
         layout: 'admin',
         guestOnly: true,
@@ -65,7 +64,7 @@ const router = createRouter({
     {
       path: '/admin/guides/new',
       name: 'admin-guide-create',
-      component: GuideCreate,
+      component: GuideList,
       meta: {
         layout: 'admin',
         requiresAuth: true,
@@ -74,7 +73,7 @@ const router = createRouter({
     {
       path: '/admin/guides/:id/edit',
       name: 'admin-guide-edit',
-      component: GuideEdit,
+      component: GuideList,
       meta: {
         layout: 'admin',
         requiresAuth: true,
@@ -83,7 +82,7 @@ const router = createRouter({
     {
       path: '/admin/files',
       name: 'admin-files',
-      component: FileManager,
+      component: () => import('@/views/admin/FileManager.vue'),
       meta: {
         layout: 'admin',
         requiresAuth: true,
@@ -92,7 +91,7 @@ const router = createRouter({
     {
       path: '/admin/images',
       name: 'admin-images',
-      component: ImageManager,
+      component: () => import('@/views/admin/ImageManager.vue'),
       meta: {
         layout: 'admin',
         requiresAuth: true,

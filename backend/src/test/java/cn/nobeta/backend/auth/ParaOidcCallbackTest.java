@@ -131,7 +131,7 @@ class ParaOidcCallbackTest {
         Login login = start("");
         mvc.perform(get("/login/oauth2/code/para").session(login.session())
             .param("code", "one-use-code").param("state", login.parameters().get("state")))
-            .andExpect(redirectedUrl("https://portal.test/admin/guides"));
+            .andExpect(redirectedUrl("https://portal.test/admin/login?sso=complete"));
         assertThat(clientAuthorization).isEqualTo("Basic " + Base64.getEncoder()
             .encodeToString("noshow:fixture-secret".getBytes(StandardCharsets.UTF_8)));
         assertThat(exchange).containsEntry("grant_type", "authorization_code").containsEntry("code", "one-use-code")
@@ -171,7 +171,7 @@ class ParaOidcCallbackTest {
         Login login = start("");
         mvc.perform(get("/login/oauth2/code/para").session(login.session())
             .param("code", "code").param("state", login.parameters().get("state")))
-            .andExpect(redirectedUrl("https://portal.test/admin/guides"));
+            .andExpect(redirectedUrl("https://portal.test/admin/login?sso=complete"));
         when(admins.findBySso(ISSUER, "stable-subject")).thenReturn(null);
         mvc.perform(get("/api/admin/auth/me").session(login.session())).andExpect(status().isUnauthorized());
         assertThat(login.session().isInvalid()).isTrue();
