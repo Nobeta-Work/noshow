@@ -1,29 +1,119 @@
-# Noshow 0.7.0
+<p align="center">
+  <a href="https://nobeta.cn">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="./frontend/public/webIconDark.png">
+      <img src="./frontend/public/webIcon.png" width="72" height="72" alt="Noshow">
+    </picture>
+  </a>
+</p>
 
-[Noshow](https://nobeta.cn) 是基于 Vue 3、Spring Boot 和 MySQL 的个人门户。每次刷新都会随机生成一棵彼岸树，星环支持点击、方向键和滑动翻页。日月随访客本地时间切换，也可点击日月手动切换。
+<h1 align="center">Noshow</h1>
 
-## 部署
+<p align="center">
+  <strong>v0.7.0</strong> · <a href="https://nobeta.cn">在线体验</a> · <a href="#静态部署">静态部署</a> · <a href="#全栈部署">全栈部署</a> · <a href="./docs/SSO.md">SSO</a> · <a href="./LICENSE">MIT</a>
+</p>
 
-1. 使用 Node.js `^20.19.0 || >=22.12.0`，在 `frontend` 目录执行 `npm ci` 和 `npm run build`。将 `dist/` 发布到站点根目录。开发时使用 `npm run dev`，Vite 默认代理到 `localhost:8081`。
-2. 按 [后端部署说明](backend/README.md) 配置 Java 21、MySQL 和媒体存储。新安装使用 [全量脚本](infra/mysql/init.sql)，从 0.6.0 升级仅执行一次 [增量脚本](infra/mysql/v0.7.0_update.sql)。
-3. 同源部署时，将 `/api/`、`/i/`、`/f/`、`/oauth2/`、`/login/oauth2/` 原样代理到后端。其余前端路由回退到 `index.html`，以支持直接打开详情页和管理页。
+Noshow 是一个用 Vue 3 构建的个人门户。你可以用它整理项目、文章和站外链接，也可以接入 Spring Boot 与 MySQL，在管理页维护导航、发布画廊作品。
 
-启用 [Para Auth SSO](docs/SSO.md) 后，进入管理页或检测到本站会话失效时会自动发起授权。认证中心仍有有效登录态且允许授权时，用户可直接回到目标管理页。公开页面无需登录。
+<p align="center">
+  <a href="./docs/images/tree-day.webp"><img src="./docs/images/tree-day.webp" width="49%" alt="落日下的彼岸树，岸边灯火映在水面"></a>
+  <a href="./docs/images/tree-night.webp"><img src="./docs/images/tree-night.webp" width="49%" alt="月蚀下的彼岸树，银色枝条横贯夜空"></a>
+</p>
 
-## 导航与静态部署
+<p align="center"><em>同一棵彼岸树的日景与夜景，由首页 Canvas 渲染器绘制。</em></p>
 
-默认 `AUTO` 模式优先读取在线导航。在 `/admin/guides` 中编辑导航，`sortOrder` 越小越靠前。后端不可用时回退到 [本地导航配置](frontend/src/config/guideProjects.ts)。后端正常返回空列表或导航已下线时，以在线结果为准。
+## 探索首页
 
-| 状态 | 星环行为 |
+- **彼岸树**　每次刷新都会长出一棵新树。从画廊或详情页返回时，树形保持不变。日月随访客当地时间在 06:00 和 18:00 交替，点击日月即可临时切换。
+- **星环导航**　悬停放大图标，点击进入详情或直达目标。桌面每页 4 项，窄屏每页 2 项。可以用页码、方向键、滚轮或左右滑动翻页。
+- **岸边灯火**　接入后端后，灯火随活跃访客增减。每个标签页使用随机标识，后端仅在单个实例的内存中统计最近 45 秒的活动，不写入数据库。
+
+## 静态部署
+
+只需要 `frontend/` 和 Node.js（`^20.19.0 || >=22.12.0`）。适合只发布导航和 Markdown 详情页的站点。
+
+1. 打开 [guideProjects.ts](./frontend/src/config/guideProjects.ts)，将 `GUIDE_DATA_SOURCE` 改为 `'STATIC'`。
+2. 在同一文件中编辑 `GUIDE_PROJECT_CONFIG`。下方示例提供一个项目详情页和一个直达链接。
+3. 在仓库根目录执行以下命令，将生成的 `frontend/dist/` 部署到站点根目录。
+
+```sh
+cd frontend
+npm ci
+npm run build
+```
+
+本地预览可在安装依赖后运行 `npm run dev`。静态托管服务需要将未知的前端路由回退到 `index.html`，这样刷新 `/guide/:slug` 也能打开详情页。画廊、管理页和实时访客统计需要后端。
+
+### 导航配置
+
+```ts
+export const GUIDE_PROJECT_CONFIG = [
+  {
+    slug: 'noshow',
+    title: 'Noshow',
+    subtitle: '个人门户',
+    description: '在一棵彼岸树下，收藏项目、文章和图像。',
+    logoUrl: '/webIconDark.png',
+    mainUrl: 'https://nobeta.cn',
+    mainLabel: '访问网站',
+    subUrl: 'https://github.com/Nobeta-Work/noshow',
+    subLabel: '查看源码',
+    markdownContent: '## 关于本站\n\n首页的树由 Canvas 实时绘制。',
+    status: 'PUBLISH',
+    sortOrder: 10,
+  },
+  {
+    slug: 'github',
+    title: 'GitHub',
+    description: '浏览我的开源项目',
+    mainUrl: 'https://github.com/Nobeta-Work',
+    status: 'REDIRECT',
+    sortOrder: 20,
+  },
+] satisfies GuideProjectConfig[]
+```
+
+| 字段 | 说明 |
 | --- | --- |
-| `PUBLISH` | 打开 `/guide/:slug`，展示图标、主副链接与 Markdown 正文 |
-| `REDIRECT` | 直接打开 `mainUrl`，例如站内画廊 `/gallery` |
-| `DRAFT` | 不在星环展示，公开详情页不可访问 |
+| `slug` | 唯一标识，长度 2–64，只含小写英文字母、数字和连字符 |
+| `title`、`description`、`subtitle` | 标题和简介必填，副标题可选 |
+| `logoUrl` | HTTP(S) 地址或站内绝对路径。留空或加载失败时使用内置图标 |
+| `mainUrl`、`mainLabel` | 主链接及按钮文字。直达项目必须配置 `mainUrl` |
+| `subUrl`、`subLabel` | 详情页的副链接及按钮文字 |
+| `markdownContent` | 详情页的 Markdown 正文 |
+| `status` | `PUBLISH` 打开详情页，`REDIRECT` 直接跳转，`DRAFT` 隐藏并停用公开详情路由 |
+| `sortOrder` | 0–999999 之间的整数，越小越靠前 |
 
-只部署静态导航时，将 `GUIDE_DATA_SOURCE` 改为 `'STATIC'`，编辑 `GUIDE_PROJECT_CONFIG` 后重新构建前端。静态配置会随前端发布，草稿中也不要放入私密内容。画廊、管理功能和实时访客痕迹依赖后端。
+> 静态配置会随前端一起发布。即使状态为 `DRAFT`，也不要在配置中写入私密内容。
 
-## 画廊与访客
+## 全栈部署
 
-- 在 `/admin/images` 的图片信息弹窗中设置展示名、标签和展示状态。升级后旧图继续展示，新上传图片默认隐藏。**隐藏图片的 `/i/` 直链仍可访问**，公开画廊不会列出该图片及其独有的标签。
-- `/gallery` 可按名称、原文件名或标签搜索，按标签筛选，按上传顺序或名称排序。
-- 岸边灯火根据公开页面的活跃标签页数量变化。后端只在单个实例内存中保留最近 45 秒的随机访客标识，不写入数据库。
+使用默认的 `'AUTO'` 模式。前端优先读取在线导航，接口不可用时回退到本地配置。如果服务端返回空列表或明确告知项目已下线，前端会保留这个结果。
+
+### 安装与升级
+
+| 场景 | 在部署新版后端前执行 |
+| --- | --- |
+| 首次部署 | 使用 [init.sql](./infra/mysql/init.sql) 创建数据库和全部表 |
+| 从 0.6.0 升级 | 先备份数据库和媒体目录，再执行一次 [v0.7.0_update.sql](./infra/mysql/v0.7.0_update.sql) |
+
+1. 按 [后端部署说明](./backend/README.md) 配置 Java 21、MySQL、媒体目录和首个管理员。使用 [Docker Compose](./infra/docker/docker-compose.backend.yml) 时，需为媒体目录单独挂载持久存储。
+2. 保持 `GUIDE_DATA_SOURCE` 为 `'AUTO'`，按上面的构建命令生成并发布 `frontend/dist/`。仓库中的旧版 `dist.zip` 不包含 0.7.0 的更新。
+3. 同源部署时，将 `/api/`、`/i/`、`/f/`、`/oauth2/` 和 `/login/oauth2/` 原样代理到后端。其他前端路由回退到 `index.html`。本地开发时，Vite 默认代理到 `localhost:8081`。
+
+### 管理与画廊
+
+| 页面 | 可以做什么 |
+| --- | --- |
+| `/admin/guides` | 编辑导航、调整排序、发布详情页或设置直达链接 |
+| `/admin/images` | 上传图片，点击图片打开弹窗，编辑作品名、标签和展出状态 |
+| `/admin/files` | 上传文件、复制下载链接和删除文件 |
+| `/gallery` | 按名称、原文件名或标签搜索，切换瀑布流和方格布局，放大查看或连续展映 |
+
+升级后，已有图片继续展出，新上传图片默认隐藏。**隐藏只影响画廊列表和标签，持有 `/i/` 直链的人仍可访问原图。**
+
+### 管理员登录
+
+应用默认使用本地密码登录。[Docker 环境变量示例](./infra/docker/.env.example) 预设开启 SSO，使用本地密码时请设置 `NOSHOW_SSO_ENABLED=false`。
+
+启用 [Para Auth SSO](./docs/SSO.md) 并绑定管理员后，进入管理页或检测到本站会话过期时，Noshow 会自动发起授权。若认证中心仍有有效会话且允许本次授权，浏览器会直接返回原管理页。公开页面无需登录。
