@@ -20,6 +20,8 @@ public interface GalleryImageMapper {
 
     List<String> findTags(@Param("includeHidden") boolean includeHidden);
 
+    GalleryImage findPublicById(@Param("id") Long id);
+
     GalleryImage findById(@Param("id") Long id);
 
     int insert(GalleryImage galleryImage);

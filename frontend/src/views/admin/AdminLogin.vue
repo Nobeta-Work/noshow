@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onUnmounted, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { ApiError } from '@/types/api'
 import { useAuthStore } from '@/stores/auth'
 import { getAuthConfig } from '@/api/auth'
@@ -16,7 +16,11 @@ const errorMessage = ref('')
 const phase = ref<'loading' | 'local' | 'error'>('loading')
 let destination = '/admin/guides'
 let attempt = 0
-onUnmounted(() => { attempt++ })
+// Stop a late SSO response before the next view finishes lazy-loading.
+function cancelAttempt() { attempt++ }
+onBeforeRouteLeave(cancelAttempt)
+onBeforeRouteUpdate(cancelAttempt)
+onUnmounted(cancelAttempt)
 
 async function start(retry = false) {
   const current = ++attempt

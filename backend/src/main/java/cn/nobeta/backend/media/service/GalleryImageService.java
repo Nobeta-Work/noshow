@@ -68,6 +68,14 @@ public class GalleryImageService {
         return StringUtils.hasText(value) ? value.strip() : null;
     }
 
+    public GalleryImageListItemResponse publicImage(Long id) {
+        GalleryImage image = galleryImageMapper.findPublicById(id);
+        if (image == null || !image.isShown()) {
+            throw new BusinessException(HttpStatus.NOT_FOUND, "IMAGE_NOT_FOUND", "图片不存在");
+        }
+        return toListItem(image);
+    }
+
     public List<String> tags(boolean includeHidden) {
         return galleryImageMapper.findTags(includeHidden);
     }
@@ -76,6 +84,16 @@ public class GalleryImageService {
         MultipartFile multipartFile,
         Integer width,
         Integer height,
+        AdminUserPrincipal principal
+    ) {
+        return upload(multipartFile, width, height, false, principal);
+    }
+
+    public GalleryImageUploadResponse upload(
+        MultipartFile multipartFile,
+        Integer width,
+        Integer height,
+        boolean shown,
         AdminUserPrincipal principal
     ) {
         requirePrincipal(principal);
@@ -97,7 +115,7 @@ public class GalleryImageService {
         galleryImage.setDisplayName(originalFilename);
         galleryImage.setContentType(resolveContentType(multipartFile));
         galleryImage.setFileSize(storedObject.fileSize());
-        galleryImage.setShown(false);
+        galleryImage.setShown(shown);
         galleryImage.setWidth(width == null ? 0 : width);
         galleryImage.setHeight(height == null ? 0 : height);
         galleryImage.setStorageKey(storedObject.storageKey());

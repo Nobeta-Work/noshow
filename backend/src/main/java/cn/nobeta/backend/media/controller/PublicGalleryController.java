@@ -5,6 +5,7 @@ import cn.nobeta.backend.common.response.CursorPageResponse;
 import cn.nobeta.backend.media.dto.GalleryImageListItemResponse;
 import cn.nobeta.backend.media.service.GalleryImageService;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -30,6 +31,11 @@ public class PublicGalleryController {
         @RequestParam(defaultValue = "newest") String sort
     ) {
         return ApiResponse.success(galleryImageService.list(cursor, limit, q, tag, sort, true));
+    }
+
+    @GetMapping("/{id}")
+    public ApiResponse<GalleryImageListItemResponse> galleryImage(@PathVariable Long id) {
+        return ApiResponse.success(galleryImageService.publicImage(id));
     }
 
     @GetMapping("/tags")

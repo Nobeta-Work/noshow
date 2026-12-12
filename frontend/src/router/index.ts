@@ -8,6 +8,7 @@ const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   scrollBehavior(to, from, savedPosition) {
     if (to.name === 'home') return { top: 0 }
+    if (to.name === 'gallery' && from.name === 'gallery') return false
     if (savedPosition) return savedPosition
     return to.path === from.path ? false : { top: 0 }
   },

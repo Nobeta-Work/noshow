@@ -7,6 +7,7 @@ import {
 import GalleryWall from '@/components/gallery/GalleryWall.vue'
 import { reveal, scrollTrack } from '@/components/gallery/track'
 import { useGalleryFeed } from '@/components/gallery/useGalleryFeed'
+import { useGalleryViewer } from '@/components/gallery/useGalleryViewer'
 import Lightbox from '@/components/Lightbox.vue'
 
 const {
@@ -17,7 +18,9 @@ const search = ref<HTMLInputElement>()
 const tagBar = ref<HTMLElement>()
 const square = ref(false)
 const captions = ref(true)
-const viewer = ref<{ index: number; autoplay: boolean; origin?: DOMRect } | null>(null)
+const {
+  slides, viewer, index, pending, problem, retryable, restore, open, change, close, shareUrl,
+} = useGalleryViewer(images)
 const captionLabel = computed(() => captions.value ? '隐藏图注' : '显示图注')
 const availableTags = computed(() =>
   tag.value && !tags.value.includes(tag.value) ? [...tags.value, tag.value] : tags.value,
@@ -31,7 +34,7 @@ function resetSearch() {
 async function selectTag(value: string, fromViewer = false) {
   tag.value = value
   if (fromViewer) {
-    viewer.value = null
+    close()
     query.value = ''
     window.scrollTo({ top: 0, behavior: 'instant' })
   }
@@ -56,7 +59,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKey))
 </script>
 
 <template>
-  <Teleport to="#portal-tools">
+  <Teleport defer to="#portal-tools">
     <div class="gallery-tools">
       <button
         type="button"
@@ -67,13 +70,14 @@ onUnmounted(() => window.removeEventListener('keydown', handleKey))
       >
         <Eye v-if="captions" :size="19" />
         <EyeOff v-else :size="19" />
+        <span class="caption-label">{{ captionLabel }}</span>
       </button>
       <button
         type="button"
         :disabled="!images.length"
         aria-label="开始展映"
         title="开始展映"
-        @click="viewer = { index: 0, autoplay: true }"
+        @click="open(0, undefined, true)"
       >
         <Play :size="19" /><span>展映</span>
       </button>
@@ -122,12 +126,19 @@ onUnmounted(() => window.removeEventListener('keydown', handleKey))
       </div>
     </div>
 
+    <div v-if="pending || problem" class="status share-status" :role="problem ? 'alert' : 'status'">
+      <LoaderCircle v-if="pending" class="animate-spin" :size="17" />
+      <span>{{ problem || '正在打开分享的作品…' }}</span>
+      <button v-if="retryable" type="button" @click="restore">重试</button>
+      <button type="button" @click="close">{{ pending ? '取消' : '返回画廊' }}</button>
+    </div>
+
     <GalleryWall
       v-if="images.length"
       :images="images"
       :captions="captions"
       :square="square"
-      @open="(index, origin) => viewer = { index, autoplay: false, origin }"
+      @open="open"
     />
     <div v-else-if="loading" class="skeleton" role="status" aria-label="正在加载作品">
       <span v-for="height in [66, 148, 100, 76, 115, 89, 71, 125]" :key="height" :style="{ aspectRatio: '100 / ' + height }"></span>
@@ -149,15 +160,17 @@ onUnmounted(() => window.removeEventListener('keydown', handleKey))
     </div>
 
     <Lightbox
-      v-if="viewer"
-      :images="images"
-      :initial-index="viewer.index"
+      v-if="viewer && index >= 0"
+      :images="slides"
+      :initial-index="index"
+      :share-url="shareUrl"
       :origin="viewer.origin"
       :autoplay="viewer.autoplay"
       :has-more="hasMore"
       :load-more="loadMore"
       :error-message="error"
-      @close="viewer = null"
+      @change="change"
+      @close="close"
       @tag="value => selectTag(value, true)"
     />
   </section>
@@ -217,6 +230,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleKey))
 .empty { display: grid; justify-items: center; padding: 16vh 0; color: var(--sub); }
 .empty p { margin: 12px auto 18px; }
 .status { justify-content: center; gap: 12px; min-height: 84px; font-size: 14px; color: var(--sub); }
+.share-status { flex-wrap: wrap; min-height: 54px; margin: 0 0 18px; color: var(--ivory); background: #25395851; border-radius: 5px; padding: 4px 12px; }
 .empty button, .status button { padding: 8px 0; color: #ffe1a9; border-bottom: 1px solid #e5bc7966; }
 .skeleton { columns: 4; column-gap: 20px; }
 .skeleton span { display: block; break-inside: avoid; margin-bottom: 20px; border-radius: 4px; background: #101932; animation: loading 2s ease-in-out infinite; }
@@ -231,9 +245,8 @@ onUnmounted(() => window.removeEventListener('keydown', handleKey))
   .options { gap: 4px; }
 }
 @media (max-width: 670px) { .skeleton { columns: 2; column-gap: 12px; } }
+@media (min-width: 761px) { .gallery-tools .caption-label { display: none; } }
 @media (max-width: 620px) {
-  .gallery-tools { gap: 4px; }
-  .gallery-tools span { display: none; }
   .gallery { padding-top: 19px; }
   .heading { display: block; }
   .title { height: 44px; }

@@ -40,8 +40,8 @@ async function handleUpload(event: Event) {
   success.value = localError.value = ''
   try {
     if (image.value) {
-      const { uploadFile, width, height } = await prepareImageUpload(file, !['image/gif', 'image/webp'].includes(file.type))
-      select((await uploadAdminImage(uploadFile, width, height)).downloadUrl, '已上传，图片不在画廊展出')
+      const { uploadFile, width, height } = await prepareImageUpload(file)
+      select((await uploadAdminImage(uploadFile, width, height, false)).downloadUrl, '已上传，图片不在画廊展出')
     } else {
       select((await uploadAdminFile(file)).downloadUrl, '已上传并填入地址')
     }

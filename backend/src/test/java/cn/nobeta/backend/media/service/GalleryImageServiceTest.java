@@ -10,6 +10,7 @@ import cn.nobeta.backend.media.mapper.GalleryImageMapper;
 import cn.nobeta.backend.media.model.GalleryImage;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockMultipartFile;
 
 import java.nio.file.Path;
@@ -46,6 +47,60 @@ class GalleryImageServiceTest {
         assertEquals(0, saved.getValue().getHeight());
         assertEquals(43L, result.id());
         assertEquals("/i/2026/12/lake.webp", result.downloadUrl());
+    }
+
+    @Test
+    void uploadCanPublishImmediatelyInTheOriginalInsert() {
+        MediaStorageService storage = mock(MediaStorageService.class);
+        var imageService = new GalleryImageService(mapper, storage, new UploadProperties());
+        var admin = new AdminGalleryImageController(imageService);
+        var principal = new AdminUserPrincipal(17L, "admin", "", "Admin", true);
+        var file = new MockMultipartFile("file", "lake.webp", "image/webp", new byte[]{1});
+        when(storage.save(file, ".webp")).thenReturn(
+            new MediaStorageService.StoredObject("2026/12/lake.webp", Path.of("lake.webp"), 1L)
+        );
+
+        admin.upload(file, 320, 180, true, principal);
+
+        verify(mapper).insert(argThat(image -> image.isShown() && image.getUploadedBy() == 17L));
+        verifyNoMoreInteractions(mapper);
+    }
+
+    @Test
+    void publicImageLoadsOnePublishedWorkWithTagsAndOriginalLink() {
+        GalleryImage image = new GalleryImage();
+        image.setId(42L);
+        image.setShown(true);
+        image.setOriginalFilename("lake.webp");
+        image.setDisplayName("月湖");
+        image.setStorageKey("gallery/2026/12/lake.webp");
+        image.setTags(List.of("湖", "夜景"));
+        when(mapper.findPublicById(42L)).thenReturn(image);
+
+        var result = new PublicGalleryController(service).galleryImage(42L).data();
+
+        assertEquals(42L, result.id());
+        assertTrue(result.shown());
+        assertEquals("月湖", result.displayName());
+        assertEquals("/i/2026/12/lake.webp", result.downloadUrl());
+        assertEquals(image.getTags(), result.tags());
+        verify(mapper).findPublicById(42L);
+        verifyNoMoreInteractions(mapper);
+    }
+
+    @Test
+    void hiddenAndMissingImagesHaveTheSamePublicError() {
+        var hidden = new GalleryImage();
+        hidden.setShown(false);
+        when(mapper.findPublicById(11L)).thenReturn(hidden);
+        var controller = new PublicGalleryController(service);
+        for (long id : List.of(11L, 12L)) {
+            var error = assertThrows(BusinessException.class, () -> controller.galleryImage(id));
+            assertEquals(HttpStatus.NOT_FOUND, error.getStatus());
+            assertEquals("IMAGE_NOT_FOUND", error.getCode());
+            assertEquals("图片不存在", error.getMessage());
+        }
+        verify(mapper, never()).findById(any());
     }
 
     @Test

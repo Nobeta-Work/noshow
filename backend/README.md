@@ -47,9 +47,10 @@ java -jar target/noshow.jar --spring.profiles.active=prod --spring.config.additi
 | 功能 | 接口 |
 | --- | --- |
 | 公开导航 | `GET /api/public/guides` 与 `GET /api/public/guides/{slug}` |
-| 公开画廊 | `GET /api/public/gallery-images` 与其 `/tags` 子路径，仅返回展示中的图片及标签 |
+| 公开画廊 | `GET /api/public/gallery-images` 及其 `/tags`、`/{id}` 子路径，仅返回展示中的图片及标签。单图查询对隐藏和不存在的作品均返回 404 |
 | 访客痕迹 | `GET /api/public/presence` 通过 `X-Noshow-Visit` 接收标签页的随机 UUID v4，返回单实例活跃数 |
 | 导航与媒体管理 | `/api/admin/guides`、`/api/admin/images`、`/api/admin/files` |
+| 图片上传 | `POST /api/admin/images` 支持表单参数 `shown`，默认 `false`，传 `true` 可在上传时直接展出 |
 | 图片信息 | `PATCH /api/admin/images/{id}` 接收 `displayName`、`tags`、`shown`。只传名称时保留其余字段，空标签数组会清空标签 |
 
 图片列表支持 `cursor`、`limit`、`q`、`tag` 和 `sort=newest|oldest|title`，管理端可加 `shown`。下一页使用返回的 `nextCursor`，改变筛选或排序时清空游标。

@@ -12,7 +12,7 @@ import { syncLights, type Lantern } from './lanterns.js'
 import { skyAt } from './sky'
 import { online } from '@/composables/usePresence'
 
-const emit = defineEmits<{ phase: [eclipse: boolean] }>()
+const emit = defineEmits<{ phase: [eclipse: boolean]; browse: [] }>()
 const eclipse = ref(false)
 const canvas = ref<HTMLCanvasElement>()
 const diskStyle = ref<Record<string, string>>({})
@@ -103,6 +103,8 @@ function refresh(toggle = false) {
   alarm = window.setTimeout(() => refresh(), Math.max(1, sky.boundary - Date.now()))
 }
 
+defineExpose({ toggleSky: () => refresh(true) })
+
 function wind(event: PointerEvent) {
   if (!scene || motion.matches || !canvas.value) return
   const bounds = canvas.value.getBoundingClientRect()
@@ -146,8 +148,8 @@ onUnmounted(() => {
     <canvas ref="canvas" aria-hidden="true"></canvas>
     <button
       class="disk" type="button" :style="diskStyle"
-      :aria-label="eclipse ? '切换至落日' : '切换至月蚀'"
-      @click="refresh(true)"
+      aria-haspopup="dialog" aria-label="打开卡片导航" title="打开卡片导航"
+      @click="emit('browse')"
     ></button>
   </div>
 </template>

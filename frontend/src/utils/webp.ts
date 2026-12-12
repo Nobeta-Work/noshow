@@ -1,4 +1,5 @@
 import encode from '@jsquash/webp/encode'
+import { encodeGif } from './animatedWebp'
 
 function guessOutputName(inputName: string) {
   const base = inputName.replace(/\.[^.]+$/, '')
@@ -39,8 +40,11 @@ async function imageDataFromFile(file: File) {
 }
 
 export async function convertImageToWebp(file: File) {
-  const imageData = await imageDataFromFile(file)
-  const bytes = await encode(imageData, { quality: 90, method: 4 })
+  if (file.type === 'image/webp' || /\.webp$/i.test(file.name)) return file
+  const gif = file.type === 'image/gif' || /\.gif$/i.test(file.name) || await file.slice(0, 4).text() === 'GIF8'
+  const encodeFrame = (pixels: ImageData) => encode(pixels, { quality: 90, method: 4 })
+  const bytes = gif ? await encodeGif(file, encodeFrame) : await encodeFrame(await imageDataFromFile(file))
+  if (!bytes) return file
   const outputName = guessOutputName(file.name || 'image')
 
   return new File([bytes], outputName, {

@@ -94,6 +94,14 @@
         ORDER BY t.tag
     </select>
 
+    <select id="findPublicById" resultMap="imageWithTags" resultOrdered="true">
+        SELECT <include refid="GalleryImageColumns"/>, labels.tag
+        FROM gallery_image g
+        LEFT JOIN gallery_image_tag labels ON labels.image_id = g.id
+        WHERE g.id = #{id} AND g.shown = 1
+        ORDER BY labels.sort_order ASC
+    </select>
+
     <select id="findById" resultType="GalleryImage">
         SELECT <include refid="GalleryImageColumns"/>
         FROM gallery_image g

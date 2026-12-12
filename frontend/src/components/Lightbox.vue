@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import {
-  ArrowLeft, ChevronLeft, ChevronRight, Info, LoaderCircle, Pause, Play, X, ZoomIn, ZoomOut,
+  ArrowLeft, Check, ChevronLeft, ChevronRight, Info, Link2, LoaderCircle, Pause, Play, X, ZoomIn, ZoomOut,
 } from 'lucide-vue-next'
 import { useArtwork } from '@/components/gallery/useArtwork'
 import { reveal, scrollTrack } from '@/components/gallery/track'
@@ -15,14 +15,16 @@ const props = defineProps<{
   hasMore?: boolean
   loadMore?: () => Promise<void>
   errorMessage?: string
+  shareUrl?: (id: number) => string
 }>()
-const emit = defineEmits<{ close: []; tag: [tag: string] }>()
+const emit = defineEmits<{ close: []; tag: [tag: string]; change: [id: number] }>()
 
 const viewer = ref<HTMLDialogElement>()
 const film = ref<HTMLElement>()
 const sheet = ref<HTMLElement>()
 const showInfo = ref(!props.autoplay)
 const index = ref(props.initialIndex)
+watch(() => props.initialIndex, value => { index.value = value })
 const image = computed(() => props.images[index.value])
 const canAdvance = computed(() => props.images.length > 1 || props.hasMore)
 const playing = ref(Boolean(props.autoplay && canAdvance.value))
@@ -35,6 +37,25 @@ const infoLabel = computed(() => showInfo.value ? '收起作品信息' : '展开
 const pad = (n: number) => String(n).padStart(2, '0')
 let timer: number | undefined
 let navigation = 0
+
+const copied = ref(false)
+let copyTimer: number | undefined
+
+async function copyLink() {
+  const current = image.value
+  if (!current?.shown || !props.shareUrl) return
+  pause()
+  const url = props.shareUrl(current.id)
+  try {
+    await navigator.clipboard.writeText(url)
+    if (!viewer.value?.open || current.id !== image.value?.id) return
+    copied.value = true
+    window.clearTimeout(copyTimer)
+    copyTimer = window.setTimeout(() => { copied.value = false }, 1800)
+  } catch {
+    if (viewer.value?.open && current.id === image.value?.id) window.prompt('复制作品链接', url)
+  }
+}
 
 function pause() {
   playing.value = false
@@ -83,6 +104,7 @@ async function select(target: number, manual = true) {
   }
   if (!props.images.length) return
   index.value = (target + props.images.length) % props.images.length
+  if (image.value) emit('change', image.value.id)
   setZoom(false)
   schedule()
 }
@@ -105,6 +127,7 @@ function handleKey(event: KeyboardEvent) {
 }
 
 function showCurrent() {
+  copied.value = false
   revealThumbnail()
   if (sheet.value) sheet.value.scrollTop = 0
   if (index.value >= props.images.length - 3 && props.hasMore && !props.errorMessage) void props.loadMore?.()
@@ -128,7 +151,6 @@ async function animateEntry() {
 }
 
 watch(index, showCurrent, { flush: 'post' })
-watch(() => props.initialIndex, value => { index.value = value })
 watch(showInfo, measure, { flush: 'post' })
 onMounted(() => {
   viewer.value?.showModal()
@@ -141,6 +163,7 @@ onMounted(() => {
 })
 onBeforeUnmount(() => {
   navigation++
+  window.clearTimeout(copyTimer)
   pause()
   viewer.value?.close()
   document.removeEventListener('visibilitychange', schedule)
@@ -158,6 +181,14 @@ onBeforeUnmount(() => {
             <ArrowLeft :size="19" /><span>返回画廊</span>
           </button>
           <div class="actions">
+            <button
+              v-if="shareUrl && image.shown" type="button"
+              :aria-label="copied ? '链接已复制' : '复制作品链接'" :title="copied ? '链接已复制' : '复制作品链接'"
+              :class="{ copied }" @click="copyLink"
+            >
+              <Check v-if="copied" :size="19" /><Link2 v-else :size="19" />
+              <span aria-live="polite">{{ copied ? '已复制' : '复制链接' }}</span>
+            </button>
             <button type="button" :disabled="!canAdvance" :aria-pressed="playing" :aria-label="playLabel" :title="playLabel" @click="togglePlay">
               <Pause v-if="playing" :size="19" /><Play v-else :size="19" />
             </button>
@@ -238,7 +269,7 @@ button :deep(svg) { flex: none; stroke-width: 1.65; }
   justify-content: space-between; gap: 12px; min-height: 74px;
 }
 .tools button { min-height: 40px; min-width: 34px; gap: 9px; color: #bcc8e2; font-size: 14px; letter-spacing: .045em; }
-.tools button[aria-pressed=true], .tools button:hover { color: var(--gold); }
+.tools button[aria-pressed=true], .tools button.copied, .tools button:hover { color: var(--gold); }
 .actions { gap: 17px; }
 .content { display: flex; min-height: 0; align-items: stretch; gap: 3vw; padding: 0 var(--inset); }
 .space {

@@ -12,9 +12,11 @@ export default defineComponent({
 
 <script setup lang="ts">
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { Moon, Sun } from 'lucide-vue-next'
 import { RouterLink } from 'vue-router'
 import { getPublicGalleryImages } from '@/api/media'
 import GuideIcon from '@/components/GuideIcon.vue'
+import GuideDirectory from '@/components/tree/GuideDirectory.vue'
 import TreeLandscape from '@/components/tree/TreeLandscape.vue'
 import { nodeStyle, orbitPage } from '@/components/tree/orbit'
 import { fetchGuideList } from '@/composables/usePublicGuides'
@@ -24,12 +26,15 @@ import type { GuidePublicListItem } from '@/types/guide'
 const smallScreen = matchMedia('(max-width: 620px)')
 const compact = ref(smallScreen.matches)
 const eclipse = ref(false)
+const tree = ref<InstanceType<typeof TreeLandscape>>()
+const skyLabel = computed(() => eclipse.value ? '切换至落日' : '切换至月蚀')
+const directoryOpen = ref(false)
 const guides = ref<GuidePublicListItem[]>([])
 const status = ref('')
 const index = ref(0)
 const page = computed(() => orbitPage(index.value, guides.value.length, compact.value))
-const visible = computed(() => guides.value.slice(page.value.start, page.value.start + page.value.size))
-const nodes = computed(() => visible.value.map(guide => ({ guide, target: link(guide) })))
+const allNodes = computed(() => guides.value.map(guide => ({ guide, target: link(guide) })))
+const nodes = computed(() => allNodes.value.slice(page.value.start, page.value.start + page.value.size))
 const jumps = ref<HTMLElement>()
 const direction = ref('forward')
 const hovered = ref('')
@@ -55,13 +60,16 @@ function galleryPreview(guide: GuidePublicListItem) {
 function hover(event: PointerEvent, guide: GuidePublicListItem) {
   if (event.pointerType !== 'mouse' || hovered.value === guide.slug) return
   hovered.value = guide.slug
-  if (!coverRequested && galleryPreview(guide) && GUIDE_DATA_SOURCE !== 'STATIC') {
+}
+
+watch(() => nodes.value.some(({ guide }) => galleryPreview(guide)), visible => {
+  if (visible && !coverRequested && GUIDE_DATA_SOURCE !== 'STATIC') {
     coverRequested = true
     getPublicGalleryImages(null, 1).then(data => {
       cover.value = data.items[0]?.downloadUrl ?? ''
     }).catch(() => { /* The gallery glyph is also the offline preview. */ })
   }
-}
+}, { immediate: true })
 function clearHover() { hovered.value = '' }
 function onPointerDown(event: PointerEvent) {
   if (event.pointerType !== 'mouse') clearHover()
@@ -73,7 +81,7 @@ function resize() {
 
 function select(target: number) {
   const { size, current, count } = page.value
-  if (count < 2 || target === current) return
+  if (directoryOpen.value || count < 2 || target === current) return
   clearHover()
   direction.value = target > current ? 'forward' : 'back'
   index.value = ((target + count) % count) * size
@@ -87,7 +95,7 @@ watch(page, async () => {
 })
 
 function keydown(event: KeyboardEvent) {
-  if (event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented || page.value.count < 2) return
+  if (directoryOpen.value || event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented || page.value.count < 2) return
   if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
   event.preventDefault()
   if (!event.repeat) select(page.value.current + (event.key === 'ArrowLeft' ? -1 : 1))
@@ -137,7 +145,7 @@ onMounted(async () => {
   }
 })
 onUnmounted(() => {
-  lastGuide = visible.value[0]?.slug ?? lastGuide
+  lastGuide = nodes.value[0]?.guide.slug ?? lastGuide
   smallScreen.removeEventListener('change', resize)
   window.removeEventListener('keydown', keydown)
   window.removeEventListener('blur', clearHover)
@@ -150,7 +158,7 @@ onUnmounted(() => {
     @wheel.passive="wheel" @touchstart.passive="touchStart" @touchend.passive="touchEnd"
     @touchcancel="cancelTouch" @click.capture="guardTap"
   >
-    <TreeLandscape @phase="eclipse = $event" />
+    <TreeLandscape ref="tree" @phase="eclipse = $event" @browse="directoryOpen = true" />
     <svg id="orbit" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
       <defs><linearGradient id="thread"><stop stop-color="#d7c7a2" stop-opacity=".45"/><stop offset=".27" stop-color="#f7d99d"/><stop offset=".435" stop-color="#ffeac6"/><stop offset=".5" stop-color="#ffeac6" stop-opacity="0"/><stop offset=".565" stop-color="#ffeac6"/><stop offset=".73" stop-color="#f7d99d"/><stop offset="1" stop-color="#d7c7a2" stop-opacity=".45"/></linearGradient></defs>
       <path id="bow" d="M0 599Q500 828 1000 599"/>
@@ -163,12 +171,13 @@ onUnmounted(() => {
             v-for="({ guide, target }, i) in nodes" :key="guide.slug"
             :is="'href' in target ? 'a' : RouterLink" v-bind="target"
             class="orbitNode" :class="{ 'is-hovered': hovered === guide.slug }"
-            :style="nodeStyle(visible.length, i)" :title="guide.title"
+            :style="nodeStyle(nodes.length, i)" :title="guide.title"
             @pointerenter="hover($event, guide)" @pointermove="hover($event, guide)"
             @pointerdown="onPointerDown" @pointerleave="clearHover" @pointercancel="clearHover"
           >
             <span class="orbHalo" aria-hidden="true"></span>
             <span class="orbIcon">
+              <span class="orbDial" aria-hidden="true"></span>
               <GuideIcon :guide="guide" />
               <img v-if="cover && galleryPreview(guide)" :src="cover" class="orbPeek" alt="" @error="cover = ''" />
             </span>
@@ -195,6 +204,16 @@ onUnmounted(() => {
       </nav>
     </div>
   </section>
+  <Teleport defer to="#portal-tools">
+    <button type="button" class="sky-switch" :aria-label="skyLabel" :title="skyLabel" @click="tree?.toggleSky()">
+      <Sun v-if="eclipse" :size="20" /><Moon v-else :size="20" />
+      <span>{{ skyLabel }}</span>
+    </button>
+  </Teleport>
+  <GuideDirectory
+    v-if="directoryOpen" :nodes="allNodes" :eclipse="eclipse" :status="status"
+    @close="directoryOpen = false"
+  />
 </template>
 
 <style scoped>
@@ -229,7 +248,7 @@ onUnmounted(() => {
 #homePage[data-eclipse=true] #bow { stroke: #b1d1ed88 }
 #homePage[data-eclipse=true] #ray { stroke: #e1f4ff }
 @keyframes sail { from { stroke-dashoffset: 1000 } to { stroke-dashoffset: 0 } }
-@keyframes drift { 0%, 100% { translate: 0 1px } 50% { translate: 0 -2.6px } }
+@keyframes dial-turn { to { transform: rotate(1turn) } }
 @keyframes glow { 0%, 100% { scale: 1; opacity: .9 } 50% { scale: 1.22; opacity: 1 } }
 .forward-enter-active, .back-enter-active { transition: opacity .37s, transform .48s cubic-bezier(.16,.82,.3,1) }
 .forward-leave-active, .back-leave-active { transition: opacity .2s, transform .3s }
@@ -251,7 +270,7 @@ onUnmounted(() => {
   color: var(--ivory);
   user-select: none;
 }
-.orbitNode::before { content: ""; position: absolute; inset: 0 2%; background: radial-gradient(ellipse,#050c2450,transparent 71%) }
+.orbitNode::before { content: ""; position: absolute; inset: calc(50% - var(--iconSize) * 3.1 - 24px) 2% 0; background: radial-gradient(ellipse at 50% 70%,#050c2450,transparent 71%) }
 .orbIcon {
   position: absolute;
   bottom: calc(50% + clamp(15px, 2.26vh, 24px));
@@ -259,37 +278,32 @@ onUnmounted(() => {
   place-items: center;
   width: var(--iconSize);
   height: var(--iconSize);
-  filter: drop-shadow(0 1px 5px #0a173e);
+  color: var(--gold);
+  filter: drop-shadow(0 3px 9px #02091c7a);
+  transform: translateY(calc(-1 * var(--iconSize))) scale(1.92);
   isolation: isolate;
-  transition: transform .44s cubic-bezier(.2,.77,.22,1), color .32s, filter .4s;
 }
 .orbIcon :deep(svg), .orbIcon :deep(img) {
   width: 100%;
   height: 100%;
   object-fit: contain;
-  stroke-width: 1.25;
-  animation: drift 6s ease-in-out infinite;
-  animation-delay: var(--lag, 0s);
+  stroke-width: 1.07;
 }
 .orbIcon :deep(img) { border-radius: 4px }
-.orbIcon .orbPeek { position: absolute; inset: 0; object-fit: cover; opacity: 0; border-radius: 50%; transition: opacity .32s }
-.orbIcon::before, .orbIcon::after {
+.orbIcon .orbPeek { position: absolute; inset: 0; object-fit: cover; border-radius: 50% }
+.orbDial { position: absolute; inset: 0; z-index: -1; pointer-events: none }
+.orbDial::before, .orbDial::after {
   content: "";
   position: absolute;
   inset: -25%;
   border-radius: 50%;
-  z-index: -1;
-  opacity: 0;
-  transform: scale(.72);
-  transition: opacity .28s, transform .45s;
-  pointer-events: none;
 }
-.orbIcon::before {
+.orbDial::before {
   background: radial-gradient(circle, #233958ef, #0b1a31f7 60%, #091728fa 97%);
   border: .6px solid var(--gold);
   box-shadow: 0 0 0 1.3px #0b1b31, 0 0 0 1.65px var(--gold), 0 0 16px var(--glow);
 }
-.orbIcon::after { inset: -36%; background: var(--gold); clip-path: polygon(50% 0,51.2% 4%,54% 6%,51.2% 7%,50% 12%,48.8% 7%,46% 6%,48.8% 4%) }
+.orbDial::after { inset: -36%; background: var(--gold); clip-path: polygon(50% 0,51.2% 4%,54% 6%,51.2% 7%,50% 12%,48.8% 7%,46% 6%,48.8% 4%) }
 .orbName {
   position: absolute;
   top: calc(50% + clamp(13px, 1.9vh, 19px));
@@ -309,31 +323,25 @@ onUnmounted(() => {
   place-items: center;
   width: 24px;
   height: 24px;
-  transition: transform .4s cubic-bezier(.22,.8,.22,1);
+  scale: 1.06;
   filter: drop-shadow(0 0 4px var(--glow));
 }
 .orbPin::before, .orbPin::after {
   content: "";
   position: absolute;
-  inset: 6px;
+  inset: 2px;
   transform: rotate(45deg);
   border: 1px solid var(--gold);
   background: #132332;
-  transition: inset .36s, opacity .4s, transform .6s;
+  opacity: .93;
 }
-.orbPin::after { inset: 2px; opacity: 0; background: none }
-.orbPin i { width: 7px; height: 7px; transform: rotate(45deg); background: var(--gold); z-index: 1; transition: transform .42s }
-.orbHalo { position: absolute; pointer-events: none; width: 102px; height: 102px; background: radial-gradient(closest-side,var(--glow),transparent); z-index: -1; opacity: 0; transition: opacity .4s, transform .5s }
-.is-hovered { z-index: 3 }
-.is-hovered .orbIcon { transform: translateY(calc(-1 * var(--iconSize))) scale(1.92); color: var(--gold); filter: drop-shadow(0 3px 9px #02091c7a) }
-.is-hovered .orbIcon::before, .is-hovered .orbIcon::after, .is-hovered .orbPeek { opacity: 1; transform: scale(1) }
-.is-hovered .orbIcon :deep(svg), .is-hovered .orbIcon :deep(img) { animation-play-state: paused; stroke-width: 1.07 }
-.is-hovered .orbPin::before { inset: 2px; opacity: .93 }
-.is-hovered .orbPin i { width: 28px; height: 28px; position: absolute; top: -2px; left: -2px; transform: none; clip-path: var(--star); animation: glow 3s ease-in-out infinite }
-.is-hovered .orbPin::after { opacity: .63; inset: -5px; transform: rotate(135deg) }
-.is-hovered .orbPin { transform: scale(1.06) }
-.is-hovered .orbHalo { opacity: .92; transform: scale(1.27) }
-.is-hovered .orbName { transform: translateY(5px); color: var(--gold); text-shadow: 0 0 12px var(--glow), 0 2px 5px #02081a }
+.orbPin::after { inset: -5px; opacity: .63; background: none }
+.orbPin i { position: absolute; inset: -2px; z-index: 1; background: var(--gold); clip-path: var(--star); animation: glow 3s ease-in-out infinite; animation-delay: var(--lag) }
+.orbHalo { position: absolute; pointer-events: none; width: 130px; height: 130px; background: radial-gradient(closest-side,var(--glow),transparent); z-index: -1; opacity: .92 }
+.orbitNode:is(.is-hovered, :focus-visible) { z-index: 3 }
+.orbitNode:is(.is-hovered, :focus-visible) .orbDial,
+.orbitNode:is(.is-hovered, :focus-visible) .orbPin { animation: dial-turn .9s cubic-bezier(.23,.65,.24,1) }
+.orbitNode:is(.is-hovered, :focus-visible) .orbName { transform: translateY(5px); color: var(--gold); text-shadow: 0 0 12px var(--glow), 0 2px 5px #02081a }
 .orbitNode:focus-visible { outline: 1px solid var(--gold); outline-offset: 4px; border-radius: 8px }
 .empty { position: absolute; top: 69%; left: 12%; font: 500 17px var(--song); color: #e5eaff }
 #tide {

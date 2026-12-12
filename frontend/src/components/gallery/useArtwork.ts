@@ -118,7 +118,7 @@ export function useArtwork(
     suppressClick = false
   }
 
-  watch(image, () => {
+  watch(() => image.value?.id, () => {
     setZoom(false)
     failed.value = false
     naturalSize.value = { width: 0, height: 0 }

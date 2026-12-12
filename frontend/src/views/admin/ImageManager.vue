@@ -34,19 +34,31 @@ let revision = 0
 let tagRevision = 0
 let timer: number | undefined
 
-const storageKey = 'faramita-webp-enabled'
-const useWebp = ref(true)
-try {
-  useWebp.value = localStorage.getItem(storageKey) !== 'false'
-} catch { /* Preference is local to this view when storage is disabled. */ }
-watch(useWebp, enabled => {
-  try { localStorage.setItem(storageKey, String(enabled)) } catch { /* Storage is optional. */ }
-})
+const storageUnavailable = ref(false)
+function useUploadSwitch(key: string, defaultValue: boolean) {
+  const enabled = ref(defaultValue)
+  try {
+    const value = localStorage.getItem(key)
+    if (value === 'true' || value === 'false') enabled.value = value === 'true'
+  } catch {
+    storageUnavailable.value = true
+  }
+  watch(enabled, value => {
+    try {
+      localStorage.setItem(key, String(value))
+    } catch {
+      storageUnavailable.value = true
+    }
+  })
+  return enabled
+}
+
+const useWebp = useUploadSwitch('faramita-webp-enabled', true)
+const showAfterUpload = useUploadSwitch('noshow.gallery.show-after-upload', false)
 
 const { run, progress, failures } = useUploadBatch(async file => {
-  const convert = useWebp.value && !['image/gif', 'image/webp'].includes(file.type)
-  const { uploadFile, width, height } = await prepareImageUpload(file, convert)
-  return uploadAdminImage(uploadFile, width, height)
+  const { uploadFile, width, height } = await prepareImageUpload(file, useWebp.value)
+  return uploadAdminImage(uploadFile, width, height, showAfterUpload.value)
 })
 
 async function loadTags() {
@@ -116,7 +128,8 @@ async function upload() {
   if (!ids.length) return
   clearFilters()
   sort.value = 'newest'
-  notice.value = '已上传 ' + ids.length + ' 张图片，默认隐藏。点击图片可设置展出。'
+  notice.value = '已上传 ' + ids.length + ' 张图片，' + (showAfterUpload.value
+    ? '已在画廊展出。' : '暂未展出。点击图片可设置展出。')
   await load()
   if (ids.length === 1) editor.value = images.value.find(item => item.id === ids[0])
 }
@@ -158,17 +171,22 @@ onBeforeUnmount(() => {
   <section>
     <div class="adm-heading">
       <h1>图片素材</h1>
-      <div class="adm-actions">
-        <label class="adm-toggle" title="GIF 和 WebP 保留原格式">
+      <div class="adm-actions upload-settings">
+        <label class="adm-toggle" title="GIF 转为动态 WebP，浏览器不支持时保留原 GIF。WebP 原样上传。">
           自动转 WebP
           <input v-model="useWebp" type="checkbox" role="switch" :disabled="!!progress" />
         </label>
-        <button type="button" class="adm-primary" :disabled="!!progress || loading" @click="uploadInput?.click()">
-          <Upload :size="16" />上传图片
-        </button>
-        <input ref="uploadInput" hidden type="file" multiple accept="image/*,.gif" @change="upload" />
+        <label class="adm-toggle" title="仅影响从此页上传的新图片，导航图标仍默认隐藏。">
+          上传后直接展出
+          <input v-model="showAfterUpload" type="checkbox" role="switch" :disabled="!!progress" />
+        </label>
       </div>
+      <button type="button" class="adm-primary" :disabled="!!progress || loading" @click="uploadInput?.click()">
+        <Upload :size="16" />上传图片
+      </button>
+      <input ref="uploadInput" hidden type="file" multiple accept="image/*,.gif" @change="upload" />
     </div>
+    <p v-if="storageUnavailable" class="adm-muted" role="status">浏览器无法保存上传设置，当前选择仅在此页生效。</p>
     <div class="adm-tools">
       <div class="adm-filters" role="group" aria-label="画廊展示状态">
         <button
@@ -221,7 +239,7 @@ onBeforeUnmount(() => {
         没有符合条件的图片
         <button type="button" class="adm-button" @click="clearFilters">清除筛选</button>
       </template>
-      <template v-else>暂时没有图片，上传后可在此设置画廊展出。</template>
+      <template v-else>暂时没有图片，点击「上传图片」添加作品。</template>
     </div>
     <div v-if="hasMore && !error" class="adm-more">
       <button class="adm-button" type="button" :disabled="loading || !!progress" @click="loadMore">
@@ -241,7 +259,8 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
-.adm-toggle { margin-right: 10px; color: var(--adm-muted); font-size: 13px; }
+.upload-settings { margin-left: auto; gap: 20px; margin-right: 10px; }
+.adm-toggle { min-height: 36px; color: var(--adm-muted); font-size: 13px; }
 .adm-select { max-width: clamp(120px,13vw,215px); }
 .artworks {
   display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,clamp(182px,15.7vw,282px)),1fr)); gap: 21px 18px;
@@ -264,8 +283,11 @@ img { width: 100%; height: 100%; object-fit: cover; transition: transform .4s; }
   .options :deep(.adm-search) { flex: 1; }
   .artworks { grid-template-columns: repeat(3,minmax(0,1fr)); }
 }
+@media (max-width: 650px) {
+  .upload-settings { order: 1; flex-basis: 100%; margin: 0; gap: 8px; justify-content: space-between; }
+  .adm-toggle { gap: 6px; font-size: 12px; }
+}
 @media (max-width: 610px) {
-  .adm-toggle { margin-right: 4px; gap: 6px; font-size: 12px; }
   .options :deep(.adm-search) { flex: 1 0 100%; }
   .adm-select { max-width: none; flex: 1; width: 0; }
   .artworks { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px 11px; }

@@ -25,11 +25,14 @@ export function makeTree(ctx, w, h, dpr = 1, seed = 0, low = false, sprout = fal
   let random = stream(31415926);
   const signed = () => random() * 2 - 1, mix = (a, b, t) => a + (b - a) * t;
   const ox = w / 2, rim = max(91, h * .114), cap = max(98, h * .123), hedge = h * .533;
-  const sx = min(w / 1600, h * .00136), sy = (hedge - cap) / 455;
-  const warp = min(1, max(0, sy / sx - 1)), norm = max(.43, min(1.7, sqrt(sx * sy)));
+  // Let the canvas crop the outer branches in portrait without resizing the sky or water.
+  const viewportScale = min(w / 1600, h * .00136), sy = (hedge - cap) / 455;
+  const sx = max(viewportScale, h * .84 / 1600);
+  const aspectWarp = scale => min(1, max(0, sy / scale - 1));
+  const warp = aspectWarp(sx), norm = max(.43, min(1.7, sqrt(viewportScale * sy)));
   const X = x => ox + sx * x * (1 + .24 * warp) / (1 + .24 * warp * abs(x) / 789);
   const Y = y => y < 568 ? cap + (y - 113) * sy : h * (.533 + (y - 568) * .001114);
-  const moonR = min(.267 * h, .171 * w * (1 + warp * 1.13)), my = max(h * .364, rim + moonR);
+  const moonR = min(.267 * h, .171 * w * (1 + aspectWarp(viewportScale) * 1.13)), my = max(h * .364, rim + moonR);
   const cacheRatio = min(dpr, low ? 1.25 : 2, sqrt((low ? 1450000 : 2800000) / (w * h)));
   const cache = createCanvas(max(1, Math.round(w * cacheRatio)), max(1, Math.round(h * cacheRatio)));
   const g = cache.getContext('2d', { alpha: false });
@@ -786,7 +789,7 @@ export function makeTree(ctx, w, h, dpr = 1, seed = 0, low = false, sprout = fal
     }
     for (const [u, v, r, p] of dust) {
       let age = (v + t * (.015 + .018 * r)) % 1;
-      const x = ox + (u - .5) * min(w * .98, sx * 1380) + sin(t * .61 + p + age * 3) * 15 * norm;
+      const x = ox + (u - .5) * min(w * .98, viewportScale * 1380) + sin(t * .61 + p + age * 3) * 15 * norm;
       const y = h * (.635 - age * .53);
       c.globalAlpha = sin(age * PI) ** 2 * (.52 + .37 * cos(p + t * 1.56));
       disk(c, x, y, (.35 + r * 1.2) * max(.64, norm));

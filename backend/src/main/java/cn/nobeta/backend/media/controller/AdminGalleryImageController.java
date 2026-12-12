@@ -56,10 +56,11 @@ public class AdminGalleryImageController {
         @RequestParam("file") MultipartFile file,
         @RequestParam(value = "width", required = false) Integer width,
         @RequestParam(value = "height", required = false) Integer height,
+        @RequestParam(value = "shown", defaultValue = "false") boolean shown,
         @AuthenticationPrincipal AdminUserPrincipal principal
     ) {
         log.info("POST /api/admin/images: filename={}, size={}", file.getOriginalFilename(), file.getSize());
-        return ApiResponse.success("图片上传成功", galleryImageService.upload(file, width, height, principal));
+        return ApiResponse.success("图片上传成功", galleryImageService.upload(file, width, height, shown, principal));
     }
 
     @DeleteMapping("/{id}")

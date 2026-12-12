@@ -37,6 +37,10 @@ export function getPublicGalleryImages(cursor?: number | null, limit = 24, filte
   return request<CursorPage<GalleryImageListItem>>(`/api/public/gallery-images?${query}`)
 }
 
+export function getPublicGalleryImage(id: number) {
+  return request<GalleryImageListItem>(`/api/public/gallery-images/${id}`)
+}
+
 export function getGalleryTags(admin = false) {
   return request<string[]>(admin ? '/api/admin/images/tags' : '/api/public/gallery-images/tags')
 }
@@ -58,11 +62,12 @@ export async function uploadAdminFile(file: File) {
   })
 }
 
-export async function uploadAdminImage(file: File, width?: number | null, height?: number | null) {
+export async function uploadAdminImage(file: File, width?: number | null, height?: number | null, shown = false) {
   const formData = new FormData()
   formData.append('file', file)
   if (width != null) formData.append('width', String(width))
   if (height != null) formData.append('height', String(height))
+  formData.append('shown', String(shown))
 
   return request<GalleryImageUploadResponse>('/api/admin/images', {
     method: 'POST',
