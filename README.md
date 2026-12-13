@@ -10,7 +10,7 @@
 <h1 align="center">Noshow</h1>
 
 <p align="center">
-  <strong>v0.7.0</strong> · <a href="https://nobeta.cn">在线体验</a> · <a href="#静态部署">静态部署</a> · <a href="#全栈部署">全栈部署</a> · <a href="./docs/SSO.md">SSO</a> · <a href="./LICENSE">MIT</a>
+  <strong>v0.7.1</strong> · <a href="https://nobeta.cn">在线体验</a> · <a href="#静态部署">静态部署</a> · <a href="#全栈部署">全栈部署</a> · <a href="./docs/SSO.md">SSO</a> · <a href="./LICENSE">MIT</a>
 </p>
 
 Noshow 是一个用 Vue 3 构建的个人门户。你可以用它整理项目、文章和站外链接，也可以接入 Spring Boot 与 MySQL，在管理页维护导航、发布画廊作品。
@@ -96,10 +96,11 @@ export const GUIDE_PROJECT_CONFIG = [
 | 场景 | 在部署新版后端前执行 |
 | --- | --- |
 | 首次部署 | 使用 [init.sql](./infra/mysql/init.sql) 创建数据库和全部表 |
+| 从 0.7.0 升级 | 无需执行 SQL，先更新后端，再部署前端 |
 | 从 0.6.0 升级 | 先备份数据库和媒体目录，再执行一次 [v0.7.0_update.sql](./infra/mysql/v0.7.0_update.sql) |
 
 1. 按 [后端部署说明](./backend/README.md) 配置 Java 21、MySQL、媒体目录和首个管理员。使用 [Docker Compose](./infra/docker/docker-compose.backend.yml) 时，需为媒体目录单独挂载持久存储。
-2. 保持 `GUIDE_DATA_SOURCE` 为 `'AUTO'`，按上面的构建命令生成并发布 `frontend/dist/`。仓库中的旧版 `dist.zip` 不包含 0.7.0 的更新。
+2. 保持 `GUIDE_DATA_SOURCE` 为 `'AUTO'`，按上面的构建命令生成并发布 `frontend/dist/`。仓库中的旧版 `dist.zip` 不包含 v0.7.1 的更新。
 3. 同源部署时，将 `/api/`、`/i/`、`/f/`、`/oauth2/` 和 `/login/oauth2/` 原样代理到后端。其他前端路由回退到 `index.html`。本地开发时，Vite 默认代理到 `localhost:8081`。
 
 ### 管理与画廊

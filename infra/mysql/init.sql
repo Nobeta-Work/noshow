@@ -1,4 +1,4 @@
--- Noshow 0.7.0 · fresh installation
+-- Noshow 0.7.1 · fresh installation
 CREATE DATABASE IF NOT EXISTS noshow
     DEFAULT CHARACTER SET utf8mb4
     COLLATE utf8mb4_unicode_ci;

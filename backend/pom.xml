@@ -13,7 +13,7 @@
 
     <groupId>cn.nobeta</groupId>
     <artifactId>noshow</artifactId>
-    <version>0.7.0</version>
+    <version>0.7.1</version>
     <name>noshow</name>
     <description>Noshow backend for GUIDE management</description>
 

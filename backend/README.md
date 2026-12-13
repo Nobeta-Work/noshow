@@ -1,17 +1,18 @@
-# Noshow 后端 0.7.0
+# Noshow 后端 v0.7.1
 
 后端使用 Java 21、Spring Boot、MyBatis 和 MySQL。前端构建与反向代理见 [项目说明](../README.md)。
 
 ## 数据库
 
-部署新版服务前，按现有数据库状态选择一个脚本。脚本默认使用 `noshow` 库。
+部署新版服务前，按现有数据库版本确认是否需要执行脚本。脚本默认使用 `noshow` 库。
 
 | 场景 | 脚本 |
 | --- | --- |
 | 全新安装 | [init.sql](../infra/mysql/init.sql) 创建数据库和全部表，包括管理员身份绑定表 |
+| 从 0.7.0 升级 | 无需执行 SQL，先更新后端，再部署前端 |
 | 从 0.6.0 升级 | 先备份数据库和媒体目录，再执行一次 [v0.7.0_update.sql](../infra/mysql/v0.7.0_update.sql) |
 
-升级新增 `gallery_image.shown` 和 `gallery_image_tag`。已有图片继续展示，新图片默认隐藏。访客痕迹使用内存，无需额外建表。
+0.7.0 的增量脚本新增 `gallery_image.shown` 和 `gallery_image_tag`。已有图片继续展示，新图片默认隐藏。访客痕迹使用内存，无需额外建表。
 
 ## 配置与启动
 
