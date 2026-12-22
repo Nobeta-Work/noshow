@@ -172,7 +172,7 @@ onBeforeUnmount(() => {
     <div class="adm-heading">
       <h1>图片素材</h1>
       <div class="adm-actions upload-settings">
-        <label class="adm-toggle" title="GIF 转为动态 WebP，浏览器不支持时保留原 GIF。WebP 原样上传。">
+        <label class="adm-toggle" title="GIF 转为动态 WebP，浏览器不支持时保留原 GIF。SVG 和 WebP 原样上传。">
           自动转 WebP
           <input v-model="useWebp" type="checkbox" role="switch" :disabled="!!progress" />
         </label>
@@ -184,7 +184,7 @@ onBeforeUnmount(() => {
       <button type="button" class="adm-primary" :disabled="!!progress || loading" @click="uploadInput?.click()">
         <Upload :size="16" />上传图片
       </button>
-      <input ref="uploadInput" hidden type="file" multiple accept="image/*,.gif" @change="upload" />
+      <input ref="uploadInput" hidden type="file" multiple accept="image/*,.gif,.svg" @change="upload" />
     </div>
     <p v-if="storageUnavailable" class="adm-muted" role="status">浏览器无法保存上传设置，当前选择仅在此页生效。</p>
     <div class="adm-tools">

@@ -10,10 +10,10 @@
 <h1 align="center">Noshow</h1>
 
 <p align="center">
-  <strong>v0.7.1</strong> · <a href="https://nobeta.cn">在线体验</a> · <a href="#静态部署">静态部署</a> · <a href="#全栈部署">全栈部署</a> · <a href="./docs/SSO.md">SSO</a> · <a href="./LICENSE">MIT</a>
+  <strong>v0.7.2</strong> · <a href="https://nobeta.cn">在线体验</a> · <a href="#静态部署">静态部署</a> · <a href="#全栈部署">全栈部署</a> · <a href="./docs/SSO.md">SSO</a> · <a href="./LICENSE">MIT</a>
 </p>
 
-Noshow 是一个用 Vue 3 构建的个人门户。你可以用它整理项目、文章和站外链接，也可以接入 Spring Boot 与 MySQL，在管理页维护导航、发布画廊作品。
+Noshow 是一个用 Vue 3 构建的个人门户。你可以用它整理项目、文章和站外链接，也可以接入 Go 后端与 MySQL，在管理页维护导航、发布画廊作品。
 
 <p align="center">
   <a href="./docs/images/tree-day.webp"><img src="./docs/images/tree-day.webp" width="49%" alt="落日下的彼岸树，岸边灯火映在水面"></a>
@@ -96,11 +96,11 @@ export const GUIDE_PROJECT_CONFIG = [
 | 场景 | 在部署新版后端前执行 |
 | --- | --- |
 | 首次部署 | 使用 [init.sql](./infra/mysql/init.sql) 创建数据库和全部表 |
-| 从 0.7.0 升级 | 无需执行 SQL，先更新后端，再部署前端 |
+| 从 0.7.0 或 0.7.1 升级 | 无需执行 SQL。先备份媒体目录，按 [Go 迁移说明](./backend/README.md#从-070-或-071-升级) 配置存储和环境变量，再依次更新后端和前端 |
 | 从 0.6.0 升级 | 先备份数据库和媒体目录，再执行一次 [v0.7.0_update.sql](./infra/mysql/v0.7.0_update.sql) |
 
-1. 按 [后端部署说明](./backend/README.md) 配置 Java 21、MySQL、媒体目录和首个管理员。使用 [Docker Compose](./infra/docker/docker-compose.backend.yml) 时，需为媒体目录单独挂载持久存储。
-2. 保持 `GUIDE_DATA_SOURCE` 为 `'AUTO'`，按上面的构建命令生成并发布 `frontend/dist/`。仓库中的旧版 `dist.zip` 不包含 v0.7.1 的更新。
+1. 按 [后端部署说明](./backend/README.md) 配置 MySQL、媒体目录和管理员。可用 Go 1.26 及以上版本构建单个可执行文件，或用 [Docker Compose](./infra/docker/docker-compose.backend.yml) 从源码构建镜像。
+2. 保持 `GUIDE_DATA_SOURCE` 为 `'AUTO'`，按上面的构建命令生成并发布 `frontend/dist/`。仓库中的旧版 `frontend/dist.zip` 不包含 v0.7.2 的更新。
 3. 同源部署时，将 `/api/`、`/i/`、`/f/`、`/oauth2/` 和 `/login/oauth2/` 原样代理到后端。其他前端路由回退到 `index.html`。本地开发时，Vite 默认代理到 `localhost:8081`。
 
 ### 管理与画廊
@@ -114,7 +114,9 @@ export const GUIDE_PROJECT_CONFIG = [
 
 在画廊打开一张作品，点击「复制链接」即可分享 `/gallery?image=123` 形式的地址。打开链接会直接进入大图，切换作品时地址同步更新。停止展出后，分享页将不再显示这张作品。**持有 `/i/` 直链的人仍可访问原图。**
 
-升级后，已有图片继续展出，新上传的图片默认隐藏。图片素材页会在当前浏览器记住「上传后直接展出」和「自动转 WebP」两项设置。前者对单张和批量上传均生效，从导航编辑器上传的图标仍默认隐藏。开启转换后，动态 GIF 会逐帧转为动态 WebP，浏览器不支持逐帧解码或转换失败时保留原 GIF。
+升级后保留原有展出状态，新上传的图片默认隐藏。图片素材页会在当前浏览器记住「上传后直接展出」和「自动转 WebP」两项设置。前者对单张和批量上传均生效，从导航编辑器上传的图标仍默认隐藏。开启转换后，动态 GIF 会逐帧转为动态 WebP，浏览器不支持逐帧解码或转换失败时保留原 GIF。
+
+图片素材和导航图标均支持上传独立 SVG。即使开启自动转 WebP，也会保留原始矢量文件。包含脚本、事件处理器、外部资源或不支持的元素时，后端会拒绝上传。
 
 ### 管理员登录
 

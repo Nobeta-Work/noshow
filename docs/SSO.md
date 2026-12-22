@@ -35,7 +35,7 @@ VALUES ('https://nobeta.cn/auth', '替换为管理员的 subject', 1);
 
 ### 3. 配置环境变量
 
-Docker 部署将 [`.env.example`](../infra/docker/.env.example) 复制为 `.env`，填写数据库、客户端等实际配置。Compose 已通过 `env_file` 加载该文件。
+首次使用 Docker 部署时，将 [`.env.example`](../infra/docker/.env.example) 复制为 `.env`，填写数据库、客户端等实际配置。Compose 已通过 `env_file` 加载该文件。
 
 ```dotenv
 NOSHOW_SSO_ENABLED=true
@@ -58,15 +58,15 @@ NOSHOW_INIT_ADMIN_ENABLED=false
 
 默认开发回调为 `http://localhost:5173/login/oauth2/code/para`，默认前端源为 `http://localhost:5173`。生产环境必须显式设置这两个地址。使用 HTTP 本地回调需要 Para Auth 显式允许本地 HTTP。Vite 已配置开发授权入口与回调代理。
 
-若旧版媒体文件保存在容器内，先将媒体目录备份到宿主机，挂载到 `NOSHOW_STORAGE_ROOT_PATH` 指定的容器路径并确认数据完整。重建容器会丢失其可写层中的文件。
+若旧版媒体文件保存在容器内，先将媒体目录备份到宿主机，将 `NOSHOW_MEDIA_SOURCE` 设为宿主机目录的绝对路径，确认挂载到 `NOSHOW_STORAGE_ROOT_PATH` 后数据完整。重建容器会丢失其可写层中的文件。
 
-修改 `.env` 后重新创建容器，使新变量生效；仅重启旧容器不会更新环境变量：
+修改 `.env` 后，在仓库的 `infra/docker` 目录执行以下命令，构建并重新创建后端容器。
 
 ```bash
-docker compose -f docker-compose.backend.yml up -d --force-recreate backend
+docker compose -f docker-compose.backend.yml up -d --build --force-recreate backend
 ```
 
-以上命令在 `infra/docker` 对应的部署目录执行。直接运行 JAR 时由运行环境设置这些变量；Java 不会自动读取 `.env`。
+直接运行 Go 可执行文件时，由进程管理器注入上述环境变量。程序不会自动读取 `.env`。
 
 ## Nginx 配置
 
@@ -126,7 +126,7 @@ NOSHOW_SSO_ENABLED=false
 
 ## 会话与接口调用
 
-生产 HTTPS 部署使用 HttpOnly、Secure、SameSite=Lax 会话 Cookie。本地 HTTP 调试需将 Secure 设为 `false`。
+Go 后端在单个实例的内存中保存会话。连续 30 分钟没有访问管理接口或服务重启后，需重新建立会话。生产 HTTPS 部署使用 HttpOnly、Secure、SameSite=Lax 会话 Cookie。本地 HTTP 调试需将 Secure 设为 `false`。
 
 写操作需要 CSRF 令牌。先携带同一会话 Cookie 请求 `GET /api/admin/auth/csrf`，再将返回的 `token` 放入返回的 `headerName` 指定的请求头。登录后重新获取令牌。NoShow 前端已经自动处理。
 
@@ -150,11 +150,11 @@ NOSHOW_SSO_ENABLED=false
 | --- | --- |
 | 授权入口返回 200 HTML | 缺少 `/oauth2/` 代理，请求落入 SPA 回退 |
 | 登录后回调显示前端错误页 | 检查 `/login/oauth2/` 是否代理到 NoShow 后端 |
-| 配置接口返回 401 | 检查部署的 JAR 版本以及 `/api/` 代理目标 |
+| 配置接口返回 401 | 检查部署的后端版本以及 `/api/` 代理目标 |
 | 管理页仍显示本地密码 | 检查 `NOSHOW_SSO_ENABLED` 及容器是否重新创建 |
 | Para Auth 拒绝回调 | 核对客户端登记值与 `PARA_AUTH_REDIRECT_URI` 是否精确一致 |
 | 已认证但显示无管理权限 | 核对 issuer、subject、本地管理员 ID 和 enabled 状态 |
 | 登录后请求仍返回 401 | 检查 Cookie、访问域名、HTTPS 及前后端是否同源 |
 | 写操作返回 403 | 检查管理员权限和同会话 CSRF 令牌 |
 
-本地测试覆盖真实 Spring OIDC 回调、Token HTTP 兑换、JWKS 验签、PKCE、nonce、issuer、audience、有效期、重放拒绝及管理员绑定。测试使用本地协议服务；生产登录仍需使用已登记客户端和真实管理员完成验证。
+Go 测试通过模拟 HTTP 传输和数据库响应，验证授权回调、Token 兑换、JWKS 验签、PKCE、nonce、issuer、audience、有效期、重放拒绝及管理员绑定。上线时仍需使用已登记客户端和真实管理员完成登录验证。

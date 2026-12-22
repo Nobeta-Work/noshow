@@ -42,14 +42,13 @@ lerna-debug.log*
 /backend/target/
 /backend/.idea/
 /backend/.vscode/
-/backend/.mvn/wrapper/maven-wrapper.jar
 /backend/src/main/resources/application-dev.yml
 /backend/src/main/resources/application-prod.yml
 /backend/app.out.log
 /backend/app.err.log
 /backend/cp.txt
 
-# Env & Seceret
+# Environment and secrets
 .env
 
 # Generic dependency folders

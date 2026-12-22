@@ -1,5 +1,8 @@
-/target/
-/.idea/
-/.vscode/
+/noshow
+/noshow.exe
+/backend
+/backend.exe
+/data/
+/coverage.out
+*.test
 *.log
-/.mvn/wrapper/maven-wrapper.jar

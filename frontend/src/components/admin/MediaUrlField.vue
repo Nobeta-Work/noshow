@@ -87,7 +87,7 @@ async function load(append = false) {
       <button type="button" :disabled="uploading" @click="load()">
         <FolderOpen :size="14" />选择{{ image ? '图片' : '文件' }}
       </button>
-      <input ref="fileInput" type="file" hidden :accept="image ? 'image/*' : undefined" @change="handleUpload" />
+      <input ref="fileInput" type="file" hidden :accept="image ? 'image/*,.svg' : undefined" @change="handleUpload" />
     </div>
     <div class="flex items-center gap-2">
       <img v-if="preview" :src="value" alt="图标" class="size-10 object-contain" />

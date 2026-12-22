@@ -1,11 +1,15 @@
 services:
   backend:
-    image: eclipse-temurin:21-jre
+    build:
+      context: ../../backend
+    image: noshow-backend:0.7.2
     restart: unless-stopped
-    command: ["java", "-jar", "/app/noshow.jar", "--spring.profiles.active=prod"]
+    stop_grace_period: 35s
     ports:
-      - "8080:8080"
+      - "${NOSHOW_SERVER_PORT:-8080}:${NOSHOW_SERVER_PORT:-8080}"
     volumes:
-      - ./noshow.jar:/app/noshow.jar:ro
+      - "${NOSHOW_MEDIA_SOURCE:-noshow-media}:${NOSHOW_STORAGE_ROOT_PATH:-/data/noshow}"
     env_file:
       - .env
+volumes:
+  noshow-media:

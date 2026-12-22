@@ -1,47 +1,68 @@
-# Noshow 后端 v0.7.1
+# Noshow 后端 v0.7.2
 
-后端使用 Java 21、Spring Boot、MyBatis 和 MySQL。前端构建与反向代理见 [项目说明](../README.md)。
+Go 单进程提供导航、画廊、媒体存储、访客统计和管理员认证。数据保存在 MySQL 和媒体目录中。前端构建与代理路径见 [项目说明](../README.md#全栈部署)。
 
-## 数据库
+## 从 0.7.0 或 0.7.1 升级
 
-部署新版服务前，按现有数据库版本确认是否需要执行脚本。脚本默认使用 `noshow` 库。
+本次沿用现有表结构、管理员密码哈希、SSO 身份绑定、媒体路径和公开链接。**无需执行 SQL**，不要对已有库重新运行初始化脚本。
 
-| 场景 | 脚本 |
-| --- | --- |
-| 全新安装 | [init.sql](../infra/mysql/init.sql) 创建数据库和全部表，包括管理员身份绑定表 |
-| 从 0.7.0 升级 | 无需执行 SQL，先更新后端，再部署前端 |
-| 从 0.6.0 升级 | 先备份数据库和媒体目录，再执行一次 [v0.7.0_update.sql](../infra/mysql/v0.7.0_update.sql) |
+1. 暂停写入，备份数据库和原媒体根目录。若文件只保存在旧容器内，在移除容器前先把整个目录复制到宿主机。保留日期子目录和旧版 `gallery/`、`files/` 子目录的层级。
+2. 沿用原 `.env`，对照 [配置示例](../infra/docker/.env.example) 补齐变量。原先只写在 Spring YAML 中的配置需转为进程环境变量。单主机的 `jdbc:mysql://` 地址可继续使用，数据库账号和密码分别传入。
+3. Compose 部署时，把 `NOSHOW_MEDIA_SOURCE` 指向备份后核对过的宿主机媒体目录，使用绝对路径。`NOSHOW_STORAGE_ROOT_PATH` 是容器内挂载点，默认 `/data/noshow`。确保容器用户 `10001:10001` 有读写权限。直接运行二进制时，只需将 `NOSHOW_STORAGE_ROOT_PATH` 指向原目录。
+4. 如已配置 `NOSHOW_UPLOAD_IMAGE_ALLOWED_EXTENSIONS`，在原列表末尾添加 `,svg`。未设置时默认允许 `jpg,jpeg,png,gif,webp,bmp,svg`。
+5. 先替换后端，再部署重新构建的前端。用一条原有的 `/i/` 和 `/f/` 链接核对存储。管理会话保存在内存中，升级或重启后需重新登录，已启用 SSO 的站点会自动发起授权。
 
-0.7.0 的增量脚本新增 `gallery_image.shown` 和 `gallery_image_tag`。已有图片继续展示，新图片默认隐藏。访客痕迹使用内存，无需额外建表。
+## 首次部署
 
-## 配置与启动
+使用 [init.sql](../infra/mysql/init.sql) 创建 MySQL 数据库和表。从 0.6.0 升级时，先备份数据库与媒体目录，执行一次 [v0.7.0_update.sql](../infra/mysql/v0.7.0_update.sql)，再按上面的步骤升级。
 
-在 `backend` 目录构建。Maven 排除了实际的 `application-dev.yml` 和 `application-prod.yml`，运行时通过外部配置文件或环境变量提供参数。
+### 直接运行
 
-```sh
-mvn clean package -DskipTests
-```
-
-- 本地开发可将 [开发模板](src/main/resources/application-dev.example.yml) 复制为同目录的 `application-dev.yml`，修改数据库、媒体路径和管理员凭据后执行下方命令。模板监听 `8081`。
-- 生产部署可将 [生产模板](src/main/resources/application-prod.example.yml) 保存为 `/etc/noshow/application-prod.yml`，替换示例值并配置 HTTPS、前端来源与可写的媒体目录。
+在仓库的 `backend` 目录，用 Go 1.26 或更高版本执行以下命令。测试使用临时目录、模拟数据库和模拟 HTTP 传输，无需运行 MySQL 或认证中心。
 
 ```sh
-# 开发
-java -jar target/noshow.jar --spring.profiles.active=dev --spring.config.additional-location=file:./src/main/resources/
-
-# 生产
-java -jar target/noshow.jar --spring.profiles.active=prod --spring.config.additional-location=file:/etc/noshow/
+go mod download
+go test ./...
+go build -trimpath -o noshow .
 ```
 
-使用 [Docker Compose](../infra/docker/docker-compose.backend.yml) 时，将 `target/noshow.jar` 复制到 `infra/docker/`，按 [.env.example](../infra/docker/.env.example) 创建同目录 `.env`。示例端口为 `8080`，MySQL 需要从容器内可达。重建容器前确认 `NOSHOW_STORAGE_ROOT_PATH` 指向已挂载的持久化目录。直接运行 JAR 时需自行注入环境变量。
+程序只读取进程环境变量。通过终端或进程管理器注入配置后，执行 `./noshow`。以下为本地开发的基本设置，数据库密码通过 `NOSHOW_DATASOURCE_PASSWORD` 单独注入。
+
+```sh
+export NOSHOW_DATASOURCE_URL='mysql://127.0.0.1:3306/noshow?serverTimezone=Asia/Shanghai&useSSL=false'
+export NOSHOW_DATASOURCE_USERNAME=noshow
+export NOSHOW_SERVER_PORT=8081
+export NOSHOW_STORAGE_ROOT_PATH=./data
+export NOSHOW_CORS_ALLOWED_ORIGINS=http://localhost:5173
+export NOSHOW_SESSION_COOKIE_SECURE=false
+```
+
+数据库地址支持 `serverTimezone` 和 `useSSL`。生产环境按数据库要求设置 TLS，前端使用 HTTPS，设置 `NOSHOW_SESSION_COOKIE_SECURE=true`，允许的前端源用逗号分隔。会话 Cookie 始终启用 HttpOnly，SameSite 默认为 Lax。
+
+### Docker Compose
+
+只在首次部署且没有 `.env` 时，从示例创建配置。填写容器可访问的 MySQL 地址、凭据、前端来源和登录方式。
+
+```sh
+cd infra/docker
+test -f .env || cp .env.example .env
+# 编辑 .env，完成配置后构建并启动
+docker compose -f docker-compose.backend.yml up -d --build backend
+```
+
+[Compose](../infra/docker/docker-compose.backend.yml) 默认使用命名卷 `noshow-media`，监听端口示例为 `8080`。从旧版升级时请先按上述步骤挂载原媒体目录。
 
 ## 管理员与 SSO
 
-空库首次启动可临时启用 `noshow.init-admin.enabled`，配置用户名、强密码和显示名。创建首个管理员后关闭初始化。已有管理员时会跳过创建。
+空库可临时设置 `NOSHOW_INIT_ADMIN_ENABLED=true`，配置 `NOSHOW_INIT_ADMIN_USERNAME`、`NOSHOW_INIT_ADMIN_PASSWORD` 和 `NOSHOW_INIT_ADMIN_DISPLAY_NAME`。首次创建后关闭初始化并移除初始密码。已有管理员时会跳过创建。
 
-应用默认使用本地密码登录。[Docker 环境变量示例](../infra/docker/.env.example) 已开启 SSO，如使用本地密码，请将 `NOSHOW_SSO_ENABLED` 改为 `false`。
+程序默认使用本地密码登录。Compose 示例已启用 SSO，使用本地密码时请改为 `NOSHOW_SSO_ENABLED=false`。启用 SSO 前，按 [Para Auth 接入说明](../docs/SSO.md) 将 `issuer` 和 `subject` 绑定到已启用的本地管理员。启用后本地密码登录关闭，前端在管理会话缺失或过期时自动发起授权。恢复会话后不会自动重发写请求。
 
-启用 SSO 前，按 [Para Auth 接入说明](../docs/SSO.md) 将 `issuer` 和 `subject` 绑定到已启用的本地管理员。设置 `NOSHOW_SSO_ENABLED=true` 后，本地密码登录关闭，前端会在管理会话缺失或过期时自动发起授权。恢复会话后不会自动重发写请求。
+## SVG 图片
+
+图片素材与导航图标共用上传接口。SVG 保留原文件，跳过 WebP 转换。请使用带 `xmlns="http://www.w3.org/2000/svg"` 的独立 SVG。支持常见图形、渐变、滤镜、文档内引用和部分声明式动画。脚本、事件属性、外部链接、DTD、`foreignObject` 及不支持的元素会被拒绝。
+
+反向代理应将 `/i/` 与 `/f/` 原样转发到后端，保留 `Content-Type`、`Content-Security-Policy`、`X-Content-Type-Options` 和 `Content-Disposition` 响应头。直接用静态目录提供上传文件会绕过这些限制。
 
 ## 接口速查
 

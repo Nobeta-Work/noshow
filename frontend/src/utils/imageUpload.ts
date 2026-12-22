@@ -1,4 +1,13 @@
-import { convertImageToWebp } from '@/utils/webp'
+const svgType = 'image/svg+xml'
+
+export function asSVG(file: File): File | null {
+  const hasSuffix = /\.svg$/i.test(file.name)
+  if (!hasSuffix && file.type.split(';')[0]?.trim().toLowerCase() !== svgType) return null
+  if (hasSuffix && file.type === svgType) return file
+  return new File([file], hasSuffix ? file.name : file.name + '.svg', {
+    type: svgType, lastModified: file.lastModified,
+  })
+}
 
 export function measureImage(file: File) {
   return new Promise<{ width: number; height: number }>((resolve, reject) => {
@@ -18,7 +27,13 @@ export function measureImage(file: File) {
 }
 
 export async function prepareImageUpload(file: File, useWebp = true) {
-  const uploadFile = useWebp ? await convertImageToWebp(file) : file
+  // SVG stays vector, including when the browser supplies no MIME type.
+  const vector = asSVG(file)
+  let uploadFile = vector ?? file
+  if (useWebp && !vector) {
+    const { convertImageToWebp } = await import('@/utils/webp')
+    uploadFile = await convertImageToWebp(file)
+  }
   const dimensions = await measureImage(uploadFile)
   return { uploadFile, ...dimensions }
 }
