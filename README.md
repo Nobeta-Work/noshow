@@ -10,7 +10,7 @@
 <h1 align="center">Noshow</h1>
 
 <p align="center">
-  <strong>v0.7.2</strong> · <a href="https://nobeta.cn">在线体验</a> · <a href="#静态部署">静态部署</a> · <a href="#全栈部署">全栈部署</a> · <a href="./docs/SSO.md">SSO</a> · <a href="./LICENSE">MIT</a>
+  <strong>v0.7.2</strong> · <a href="https://nobeta.cn">在线体验</a> · <a href="#静态部署">静态部署</a> · <a href="#全栈部署">全栈部署</a> · <a href="./docs/SSO.md">SSO</a> · <a href="./LICENSE" title="MIT + NO CLAUDE License">MITNC-1.0</a>
 </p>
 
 Noshow 是一个用 Vue 3 构建的个人门户。你可以用它整理项目、文章和站外链接，也可以接入 Go 后端与 MySQL，在管理页维护导航、发布画廊作品。
